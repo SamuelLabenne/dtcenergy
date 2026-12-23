@@ -13,12 +13,19 @@ const marks = {
     [300, 372, 'Leidingisolatie'],
     [160, 283, 'Vloertegels'],
   ],
+  electrical: [
+    [180, 345, 'Zekeringkast'],
+    [270, 372, 'Stopcontacten'],
+    [300, 200, 'Verlichting'],
+    [60, 392, 'Aarding'],
+  ],
 } as const;
 ---
 <figure class="house" data-view="epc">
   <div class="tabs" role="group" aria-label="Toon wat we bekijken voor">
     <button type="button" data-show="epc" aria-pressed="true">EPC</button>
-    <button type="button" data-show="asbestos" aria-pressed="false">Asbestattest</button>
+    <button type="button" data-show="asbestos" aria-pressed="false">Asbest</button>
+    <button type="button" data-show="electrical" aria-pressed="false">Elektriciteit</button>
   </div>
   <svg viewBox="0 0 500 440" role="img" aria-label="Doorsnede van een woning met de plaatsen die we controleren">
     <g class="lines">
@@ -66,8 +73,13 @@ const marks = {
   ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: .5rem 1rem; }
   li { display: flex; align-items: center; gap: .6rem; }
   li span { flex: none; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--yellow); color: var(--ink); font-weight: 700; font-size: .85rem; display: grid; place-items: center; }
-  .house[data-view='epc'] [data-marks='asbestos'],
-  .house[data-view='asbestos'] [data-marks='epc'] { display: none; }
+  [data-marks] { display: none; }
+  .house[data-view='epc'] ol[data-marks='epc'],
+  .house[data-view='asbestos'] ol[data-marks='asbestos'],
+  .house[data-view='electrical'] ol[data-marks='electrical'] { display: grid; }
+  .house[data-view='epc'] g[data-marks='epc'],
+  .house[data-view='asbestos'] g[data-marks='asbestos'],
+  .house[data-view='electrical'] g[data-marks='electrical'] { display: inline; }
 </style>
 
 <script>

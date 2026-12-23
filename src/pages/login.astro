@@ -1,0 +1,9 @@
+---
+import App from '../layouts/App.astro';
+import Login from '../app/Login';
+const home = import.meta.env.BASE_URL.replace(/\/$/, '') + '/';
+---
+<App title="Inloggen">
+  <header><div class="wrap bar"><a class="brand" href={home}>DTC <span>Energy</span></a></div></header>
+  <main class="wrap login"><Login client:only="preact" /></main>
+</App>

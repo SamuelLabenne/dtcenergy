@@ -13,7 +13,8 @@ const steps = [
 const questions = [
   ['Wanneer heb ik een EPC nodig?', 'Zodra u een woning te koop of te huur aanbiedt. Het EPC moet er al zijn op het moment dat u adverteert.'],
   ['Wanneer heb ik een asbestattest nodig?', 'Bij de verkoop van een gebouw van vóór 2001 in Vlaanderen. De koper moet de inhoud van het attest kennen voor de compromis getekend wordt.'],
-  ['Kan ik beide samen aanvragen?', 'Ja. Duid in het formulier zowel EPC als asbestattest aan, dan krijgt u één offerte.'],
+  ['Wanneer heb ik een elektrische keuring nodig?', 'Bij de verkoop van een woning zonder geldig keuringsverslag, en na een belangrijke wijziging aan de elektrische installatie.'],
+  ['Kan ik alles samen aanvragen?', 'Ja. Duid in het formulier alles aan wat u nodig heeft, dan krijgt u één offerte.'],
   ['Wat leg ik best klaar?', 'Voor een EPC: facturen, plannen en foto’s van isolatie, ramen en verwarming. Zonder bewijs kan een verbetering niet altijd meetellen.'],
 ];
 ---
@@ -26,7 +27,8 @@ const questions = [
         <a href="#werkwijze">Werkwijze</a>
         <a href="#vragen">Vragen</a>
       </nav>
-      <a class="button compact" href="#offerte">Offerte aanvragen</a>
+      <a class="login-link" href={`${import.meta.env.BASE_URL.replace(/\/$/, '')}/login/`}>Inloggen</a>
+      <a class="button compact" href="#offerte" aria-label="Offerte aanvragen">Offerte<span class="long">&nbsp;aanvragen</span></a>
     </div>
   </header>
 
@@ -34,7 +36,7 @@ const questions = [
     <section class="hero">
       <div class="wrap split">
         <div>
-          <h1>EPC en asbestattest voor uw pand</h1>
+          <h1>EPC, asbestattest en elektrische keuring</h1>
           <div class="switch" role="group" aria-label="Ik ben">
             <button type="button" data-audience-button="private" aria-pressed="true">Particulier</button>
             <button type="button" data-audience-button="professional" aria-pressed="false">Professioneel</button>
@@ -50,7 +52,7 @@ const questions = [
     <section id="attesten">
       <div class="wrap">
         <h2>Welk attest heeft u nodig?</h2>
-        <div class="two">
+        <div class="three">
           <article>
             <h3>EPC</h3>
             <p>Het energieprestatiecertificaat toont hoe energiezuinig een pand is. Woningen krijgen een label van A+ tot F.</p>
@@ -64,6 +66,13 @@ const questions = [
             <p data-only="private"><strong>Nodig bij</strong> verkoop van een woning van vóór 2001.</p>
             <p data-only="professional" hidden><strong>Nodig bij</strong> verkoop van een gebouw van vóór 2001, ook voor bedrijfspanden. Appartementsgebouwen hebben er ook een nodig voor de gemeenschappelijke delen.</p>
             <a href="#offerte" data-service="asbestos">Offerte voor een asbestattest</a>
+          </article>
+          <article>
+            <h3>Elektrische keuring</h3>
+            <p>De keuring controleert of de elektrische installatie veilig is en voldoet aan de regels (AREI).</p>
+            <p data-only="private"><strong>Nodig bij</strong> verkoop van een woning zonder geldig keuringsverslag.</p>
+            <p data-only="professional" hidden><strong>Nodig bij</strong> verkoop van een woning zonder geldig keuringsverslag. Installaties in bedrijfspanden worden ook periodiek gekeurd.</p>
+            <a href="#offerte" data-service="electrical">Offerte voor een elektrische keuring</a>
           </article>
         </div>
       </div>
@@ -104,7 +113,7 @@ const questions = [
   <footer>
     <div class="wrap">
       <strong>{site.name}</strong>
-      <span>{[site.address, site.vat, site.email].filter(Boolean).join(', ') || 'EPC en asbestattesten'}</span>
+      <span>{[site.address, site.vat, site.email].filter(Boolean).join(', ') || 'EPC, asbestattest en elektrische keuring'}</span>
     </div>
   </footer>
 </Base>

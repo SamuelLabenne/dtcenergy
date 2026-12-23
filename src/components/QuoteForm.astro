@@ -15,6 +15,7 @@ import { site } from '../config/site';
     <div class="row">
       <label class="pick"><input type="checkbox" name="services" value="epc" /> EPC</label>
       <label class="pick"><input type="checkbox" name="services" value="asbestos" /> Asbestattest</label>
+      <label class="pick"><input type="checkbox" name="services" value="electrical" /> Elektrische keuring</label>
       <label class="pick"><input type="checkbox" name="services" value="other" /> Iets anders</label>
     </div>
     <p class="error" id="services-error"></p>
@@ -102,7 +103,8 @@ import { site } from '../config/site';
 
 <script>
   import { audience, setAudience } from '../scripts/audience';
-  import { sendQuoteRequest, NotConnectedError } from '../scripts/quote';
+  import { NotConnectedError } from '../app/api';
+  import { sendQuoteRequest } from '../scripts/quote';
 
   const form = document.querySelector<HTMLFormElement>('#quote-form')!;
   const button = form.querySelector<HTMLButtonElement>('button[type=submit]')!;
@@ -141,21 +143,20 @@ import { site } from '../config/site';
     button.disabled = true;
     button.textContent = 'Bezig met versturen';
     try {
-      if (!text('website')) {
-        await sendQuoteRequest({
-          customer_type: audience(),
-          services,
-          name: text('name'),
-          company_name: text('company_name'),
-          vat_number: text('vat_number'),
-          email: text('email'),
-          phone: text('phone'),
-          property_street: text('property_street'),
-          property_postal_code: text('property_postal_code'),
-          property_city: text('property_city'),
-          message: text('message'),
-        });
-      }
+      await sendQuoteRequest({
+        customer_type: audience(),
+        services,
+        name: text('name'),
+        company_name: text('company_name'),
+        vat_number: text('vat_number'),
+        email: text('email'),
+        phone: text('phone'),
+        property_street: text('property_street'),
+        property_postal_code: text('property_postal_code'),
+        property_city: text('property_city'),
+        message: text('message'),
+        website: text('website'),
+      });
       document.querySelector('#quote-email')!.textContent = text('email');
       const done = document.querySelector<HTMLElement>('#quote-done')!;
       form.hidden = true;
