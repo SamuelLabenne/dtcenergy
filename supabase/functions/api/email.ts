@@ -18,6 +18,10 @@ function layout(title: string, body: string, button?: { label: string; url: stri
 </table></td></tr></table></body></html>`;
 }
 
+const services: Record<string, string> = { epc: 'EPC', asbestos: 'Asbestattest', electrical: 'Elektrische keuring', other: 'Iets anders' };
+const list = (codes: string[]) => codes.map((c) => services[c] ?? c).join(', ');
+const euro = (cents: number) => new Intl.NumberFormat('nl-BE', { style: 'currency', currency: 'EUR' }).format(cents / 100);
+
 export function loginMail(url: string): Mail {
   return {
     subject: 'Inloggen bij DTC Energy',
@@ -43,12 +47,50 @@ export function documentMail(d: { name: string; fileName: string; address: strin
   };
 }
 
-const services: Record<string, string> = { epc: 'EPC', asbestos: 'Asbestattest', electrical: 'Elektrische keuring', other: 'Iets anders' };
+export function payMail(d: { name: string; address: string; services: string[]; cents: number; url: string }): Mail {
+  return {
+    subject: `Uw attest is klaar: ${oneLine(d.address)}`,
+    html: layout(
+      'Uw attest is klaar',
+      `<p>Dag ${esc(d.name)},</p><p>Het attest voor uw pand is klaar. Na betaling kunt u het downloaden.</p>
+       <p><b>${esc(d.address)}</b><br>${esc(list(d.services))}<br>Te betalen: <b>${esc(euro(d.cents))}</b> (incl. btw)</p>`,
+      { label: `Betaal ${euro(d.cents)}`, url: d.url },
+    ),
+    text: `Dag ${d.name},\n\nHet attest voor uw pand is klaar. Na betaling kunt u het downloaden.\n\n${d.address}\n${list(d.services)}\nTe betalen: ${euro(d.cents)} (incl. btw)\n\nBetalen:\n${d.url}`,
+  };
+}
+
+export function waitingMail(d: { name: string; address: string; online: boolean }): Mail {
+  const wait = d.online
+    ? 'We wachten nog op de betaling. Zodra die binnen is, krijgt u een e-mail om het attest te downloaden.'
+    : 'We geven het vrij zodra de factuur betaald is. U krijgt dan een e-mail.';
+  return {
+    subject: `Attest klaar, wacht op betaling: ${oneLine(d.address)}`,
+    html: layout('Het attest is klaar', `<p>Dag ${esc(d.name)},</p><p>Het attest voor <b>${esc(d.address)}</b> is klaar. ${wait}</p>`),
+    text: `Dag ${d.name},\n\nHet attest voor ${d.address} is klaar. ${wait}`,
+  };
+}
+
+export function paidMail(d: { name: string; address: string; cents: number; isPayer: boolean; hasDocument: boolean; url: string }): Mail {
+  const paid = d.isPayer ? `We hebben uw betaling van ${euro(d.cents)} ontvangen. Bedankt.` : 'De betaling is ontvangen.';
+  const next = d.hasDocument
+    ? 'Het attest staat klaar in uw portaal. De knop logt u in, werkt één keer en is een uur geldig. Daarna vraagt u op de loginpagina een nieuwe link aan.'
+    : 'U krijgt een e-mail zodra het attest klaar is.';
+  return {
+    subject: `${d.hasDocument ? 'Uw attest staat klaar' : 'Betaling ontvangen'}: ${oneLine(d.address)}`,
+    html: layout(
+      d.hasDocument ? 'Uw attest staat klaar' : 'Betaling ontvangen',
+      `<p>Dag ${esc(d.name)},</p><p>${esc(paid)}</p><p><b>${esc(d.address)}</b></p><p>${next}</p>`,
+      { label: d.hasDocument ? 'Attest downloaden' : 'Naar mijn portaal', url: d.url },
+    ),
+    text: `Dag ${d.name},\n\n${paid}\n\n${d.address}\n\n${next}\n\n${d.url}`,
+  };
+}
 
 export function requestMail(r: Record<string, any>, url: string): Mail {
   const rows = [
     ['Type', r.customer_type === 'professional' ? 'Professioneel' : 'Particulier'],
-    ['Gevraagd', r.services.map((s: string) => services[s] ?? s).join(', ')],
+    ['Gevraagd', list(r.services)],
     ['Naam', r.name],
     ['Bedrijf', r.company_name],
     ['Btw-nummer', r.vat_number],

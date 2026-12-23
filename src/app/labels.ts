@@ -7,6 +7,14 @@ export const requestStatus = {
   declined: 'Geweigerd', spam: 'Spam',
 } as const;
 export const serviceName = { epc: 'EPC', asbestos: 'Asbestattest', electrical: 'Elektrische keuring', other: 'Iets anders' } as const;
+export const billingMethod = { online: 'Online betalen', invoice: 'Factuur (Billit)' } as const;
+export const paymentStatus = {
+  open: 'Open', paid: 'Betaald', failed: 'Mislukt', expired: 'Verlopen', cancelled: 'Geannuleerd', refunded: 'Terugbetaald',
+} as const;
+export const mailKind = {
+  document_ready: 'Document beschikbaar', payment_request: 'Betaalverzoek', payment_waiting: 'Wacht op betaling',
+  payment_received: 'Betaling ontvangen', login_link: 'Loginlink', quote_request: 'Aanvraag',
+} as const;
 export const customerType = { private: 'Particulier', professional: 'Professioneel' } as const;
 
 // Always Belgian time, wherever the viewer is.
@@ -15,6 +23,12 @@ const day = new Intl.DateTimeFormat('nl-BE', { day: 'numeric', month: 'short', y
 const moment = new Intl.DateTimeFormat('nl-BE', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone });
 export const date = (iso: string) => day.format(new Date(iso));
 export const dateTime = (iso: string) => moment.format(new Date(iso));
+
+const money = new Intl.NumberFormat('nl-BE', { style: 'currency', currency: 'EUR' });
+export const euro = (cents: number) => money.format(cents / 100);
+/** "250" or "250,50" to cents, null when it is not an amount. */
+export const toCents = (text: string) =>
+  /^\d{1,5}([.,]\d{1,2})?$/.test(text.trim()) ? Math.round(Number(text.trim().replace(',', '.')) * 100) : null;
 
 /** ISO time to the value of a datetime-local input, in Belgian time. */
 export const toInput = (iso: string) =>

@@ -1,4 +1,6 @@
-import { address, date, dateTime, orderStatus, serviceName, type Address } from './labels';
+import { useState } from 'preact/hooks';
+import { callApi } from './api';
+import { address, date, dateTime, euro, orderStatus, serviceName, type Address } from './labels';
 import { get, supabase } from './supabase';
 import { DownloadButton, Loading, Shell, Upload, useData, type Doc } from './ui';
 
@@ -8,6 +10,9 @@ type Order = {
   status: keyof typeof orderStatus;
   visit_at: string | null;
   paid_at: string | null;
+  billing: 'online' | 'invoice';
+  amount_cents: number;
+  payer_id: string;
   released_at: string | null;
   property: Address;
   order_items: { service: keyof typeof serviceName }[];
@@ -16,13 +21,14 @@ type Order = {
 
 // Row level security limits this to the customer's own orders.
 async function loadOrders() {
+  const me = await get<{ id: string }[] | null>(supabase.from('customers').select('id'));
   const data = await get(
     supabase
       .from('orders')
-      .select('id, number, status, visit_at, paid_at, released_at, property:properties(street,postal_code,city), order_items(service), documents(id,file_name,storage_path,kind,uploaded_at)')
+      .select('id, number, status, visit_at, billing, amount_cents, payer_id, paid_at, released_at, property:properties(street,postal_code,city), order_items(service), documents(id,file_name,storage_path,kind,uploaded_at)')
       .order('created_at', { ascending: false }),
   );
-  return data as unknown as Order[];
+  return { me: me[0]?.id, orders: data as unknown as Order[] };
 }
 
 export default function Portal() {
@@ -39,13 +45,13 @@ function Orders() {
     <>
       <h1>Mijn dossiers</h1>
       {!data ? <Loading error={error} retry={reload} />
-        : data.length === 0 ? <p class="muted">U heeft nog geen dossiers.</p>
-        : data.map((order) => <Dossier key={order.id} order={order} reload={reload} />)}
+        : data.orders.length === 0 ? <p class="muted">U heeft nog geen dossiers.</p>
+        : data.orders.map((order) => <Dossier key={order.id} order={order} isPayer={order.payer_id === data.me} reload={reload} />)}
     </>
   );
 }
 
-function Dossier({ order, reload }: { order: Order; reload: () => Promise<void> }) {
+function Dossier({ order, isPayer, reload }: { order: Order; isPayer: boolean; reload: () => Promise<void> }) {
   const docs = [...order.documents].sort((a, b) => a.uploaded_at.localeCompare(b.uploaded_at));
   const certificates = docs.filter((d) => d.kind === 'certificate');
   const files = docs.filter((d) => d.kind === 'client_file');
@@ -74,6 +80,10 @@ function Dossier({ order, reload }: { order: Order; reload: () => Promise<void> 
       {certificates.length === 0
         ? <p class="muted">Uw attest verschijnt hier zodra het klaar is. U krijgt dan een e-mail.</p>
         : <Files docs={certificates} locked={!unlocked} />}
+      {certificates.length > 0 && !unlocked && order.status !== 'cancelled' && (
+        order.billing === 'online' && isPayer ? <PayButton order={order} />
+          : <p class="muted">Het attest is klaar. U kunt het downloaden zodra de betaling ontvangen is.</p>
+      )}
 
       <h3>Uw bestanden</h3>
       {files.length > 0 && <Files docs={files} />}
@@ -84,6 +94,27 @@ function Dossier({ order, reload }: { order: Order; reload: () => Promise<void> 
         </>
       ) : files.length === 0 && <p class="muted">Er zijn geen bestanden toegevoegd.</p>}
     </section>
+  );
+}
+
+function PayButton({ order }: { order: Order }) {
+  const [state, setState] = useState<'idle' | 'busy' | 'error'>('idle');
+  return (
+    <div class="actions">
+      <button class="button" disabled={state === 'busy'} onClick={async () => {
+        setState('busy');
+        try {
+          const { data } = await supabase.auth.getSession();
+          const { url } = await callApi<{ url: string }>('start-payment', { order_id: order.id }, data.session?.access_token);
+          location.assign(url);
+        } catch (e) {
+          console.error(e);
+          setState('error');
+        }
+      }}>Betaal {euro(order.amount_cents)}</button>
+      <span class="muted">Na betaling kunt u het attest downloaden.</span>
+      {state === 'error' && <p class="bad" role="alert">Betalen lukt nu niet. Herlaad de pagina en probeer het opnieuw.</p>}
+    </div>
   );
 }
 

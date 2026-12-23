@@ -105,6 +105,12 @@ await denied('closed order takes no files', 'authenticated', a, obj(`${order}/la
 await db.exec(`update orders set status = 'planned', paid_at = null, released_at = null`);
 
 // Admin actions
+const billing = (payer, method, cents, hold = false) =>
+  `select set_billing('${order}', '${payer}', '${method}', ${cents}, ${hold})`;
+await denied('no certificate before the payer is confirmed', 'authenticated', admin,
+  `select add_certificate('${order}', '${order}/early.pdf', 'early.pdf')`);
+await denied('A cannot set billing', 'authenticated', a, billing(custA, 'invoice', 0));
+await sees('admin confirms an invoice', 1, 'authenticated', admin, billing(custA, 'invoice', 0));
 const cert = `select add_certificate('${order}', '${order}/new.pdf', 'new.pdf')`;
 await denied('A cannot add a certificate', 'authenticated', a, cert);
 await denied('A cannot create an order', 'authenticated', a, `select create_order('${custA}', 'S 1', '2000', 'A', '{epc}')`);
@@ -120,6 +126,57 @@ await sees('one order was made', 1, 'authenticated', admin, `select * from order
 await sees('with its customer', 1, 'authenticated', admin, `select * from customers where email = 't@example.com'`);
 await sees('customers cannot read settings', 0, 'authenticated', a, 'select * from settings');
 await sees('or the audit log', 0, 'authenticated', a, 'select * from audit_log');
+
+// Online payment: A ordered, B pays
+const certs = `select * from storage.objects where bucket_id = 'certificates'`;
+const pay = (mollie, status, cents, back = 0) => `select * from apply_payment('${mollie}', '${status}', ${cents}, ${back}) where unlocked`;
+const newPayment = (mollie, cents) => db.exec(`insert into payments (order_id, mollie_payment_id, amount_cents) values ('${order}', '${mollie}', ${cents})`);
+await denied('online needs a price', 'authenticated', admin, billing(custB, 'online', 0));
+await sees('admin switches to online', 1, 'authenticated', admin, billing(custB, 'online', 25000));
+await sees('that locks it for the orderer', 0, 'authenticated', a, certs);
+await sees('and for the payer', 0, 'authenticated', b, certs);
+await sees('both see the order', 1, 'authenticated', b, `select * from orders where id = '${order}'`);
+await db.exec(`insert into payment_links (order_id) values ('${order}')`);
+await denied('customers cannot read payment links', 'authenticated', a, 'select token from payment_links');
+await denied('nor can the admin read the secret', 'authenticated', admin, 'select token from payment_links');
+await sees('a second upload stays locked', 1, 'authenticated', admin, `select add_certificate('${order}', '${order}/two.pdf', 'two.pdf')`);
+await sees('really', 0, 'authenticated', b, certs);
+await sees('same billing again keeps the link', 1, 'authenticated', admin, billing(custB, 'online', 25000));
+await sees('link is there', 1, 'service_role', null, 'select * from payment_links');
+await sees('new price', 1, 'authenticated', admin, billing(custB, 'online', 30000));
+await sees('drops the link', 0, 'service_role', null, 'select * from payment_links');
+await denied('A cannot report a payment', 'authenticated', a, pay('tr_1', 'paid', 30000));
+await denied('A cannot mark as paid', 'authenticated', a, `select mark_paid('${order}')`);
+await sees('unknown payment does nothing', 0, 'service_role', null, pay('tr_x', 'paid', 30000));
+await newPayment('tr_old', 25000);
+await sees('payment of an old price does not unlock', 0, 'service_role', null, pay('tr_old', 'paid', 25000));
+await newPayment('tr_1', 30000);
+for (const st of ['open', 'failed', 'expired', 'cancelled'])
+  await sees(`${st} does not unlock`, 0, 'service_role', null, pay('tr_1', st, 30000));
+await sees('a wrong amount does not unlock', 0, 'service_role', null, pay('tr_1', 'paid', 100));
+await sees('still locked', 0, 'authenticated', b, certs);
+await sees('the full amount unlocks', 1, 'service_role', null, pay('tr_1', 'paid', 30000));
+await sees('reported twice is fine', 1, 'service_role', null, pay('tr_1', 'paid', 30000));
+await sees('a late message changes nothing', 1, 'service_role', null, pay('tr_1', 'expired', 30000));
+await sees('payer opens it', 1, 'authenticated', b, certs);
+await sees('orderer opens it', 1, 'authenticated', a, certs);
+await denied('price is frozen after payment', 'authenticated', admin, billing(custB, 'online', 100));
+await sees('refund is recorded', 0, 'service_role', null, pay('tr_1', 'paid', 30000, 30000));
+await sees('as refunded', 1, 'authenticated', admin, `select * from payments where status = 'refunded'`);
+const confirmMail = `insert into email_log (kind, recipient, order_id) values ('payment_received', 'b@example.com', '${order}')`;
+await sees('one confirmation email', 1, 'service_role', null, confirmMail);
+await denied('never two', 'service_role', null, confirmMail);
+
+// Invoice with a hold, then paid by hand
+await db.exec(`update orders set paid_at = null, released_at = null where id = '${order}'`);
+await sees('invoice with hold', 1, 'authenticated', admin, billing(custA, 'invoice', 0, true));
+await sees('stays locked', 0, 'authenticated', a, certs);
+await sees('admin marks it paid', 1, 'authenticated', admin, `select mark_paid('${order}')`);
+await sees('and it opens', 1, 'authenticated', a, certs);
+await db.exec(`update orders set paid_at = null where id = '${order}'`);
+await sees('plain invoice', 1, 'authenticated', admin, billing(custA, 'invoice', 0));
+await sees('opens straight away', 1, 'authenticated', a, certs);
+await sees('converted request of a private customer is online', 1, 'authenticated', admin, `select * from orders where quote_request_id is not null and billing = 'online'`);
 
 // Logins
 const trusted = (mail) => `select * from login_identity('${mail}') where trusted`;

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { callApi } from './api';
-import { address, customerType, date, dateTime, fromInput, orderStatus, requestStatus, serviceName, toInput, type Address } from './labels';
+import { Billing, exportPayments, type Payment } from './Billing';
+import { address, customerType, date, dateTime, fromInput, mailKind, orderStatus, requestStatus, serviceName, toInput, type Address } from './labels';
 import { get, supabase } from './supabase';
 import { DownloadButton, Loading, Shell, Upload, useData, type Doc } from './ui';
 
@@ -13,21 +14,24 @@ type Request = {
   message: string | null; status: keyof typeof requestStatus; created_at: string;
   orders?: { id: string; number: number }[];
 };
-type Customer = {
+export type Customer = {
   id: string; type: keyof typeof customerType; name: string; company_name: string | null;
   vat_number: string | null; email: string; phone: string | null;
 };
-type Order = {
+export type Order = {
+  billing: 'online' | 'invoice'; hold: boolean; amount_cents: number; billit_ref: string | null;
+  billing_confirmed_at: string | null; paid_at: string | null; released_at: string | null;
+  payer: Customer; payments: Payment[];
   id: string; number: number; status: keyof typeof orderStatus; visit_at: string | null; created_at: string;
   property: Address; customer: Customer; order_items: { service: Service }[]; documents: Doc[];
 };
 
 const services = (list: Service[]) => list.map((s) => serviceName[s]).join(', ');
-const title = (c: { name: string; company_name: string | null }) => (c.company_name ? `${c.company_name} (${c.name})` : c.name);
+export const title = (c: { name: string; company_name: string | null }) => (c.company_name ? `${c.company_name} (${c.name})` : c.name);
 const Tag = ({ s, labels }: { s: string; labels: Record<string, string> }) => <span class={`tag ${s}`}>{labels[s]}</span>;
 
 /** Runs an action, blocks double clicks and shows when it fails. */
-function useAction() {
+export function useAction() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const run = async (action: () => Promise<unknown>, message = 'Dat is niet gelukt. Probeer het opnieuw.') => {
@@ -122,7 +126,9 @@ function StatusSelect({ value, labels, disabled, onChange }: {
 }
 
 // --------------------------------------------------------------- orders
-const orderFields = `id, number, status, visit_at, created_at,
+const orderFields = `id, number, status, visit_at, created_at, billing, hold, amount_cents, billit_ref,
+  billing_confirmed_at, paid_at, released_at, payments(id, status, amount_cents, refunded_cents, mollie_payment_id, created_at),
+  payer:customers!orders_payer_id_fkey(id, type, name, company_name, vat_number, email, phone),
   property:properties(street, postal_code, city),
   customer:customers!orders_ordered_by_fkey(id, type, name, company_name, vat_number, email, phone),
   order_items(service), documents(id, file_name, storage_path, kind, uploaded_at)`;
@@ -145,23 +151,30 @@ function OrderList({ orders }: { orders: Order[] }) {
 function Orders() {
   const { data, error, reload } = useData(() =>
     get(supabase.from('orders').select(orderFields).order('created_at', { ascending: false }).limit(200)) as Promise<unknown> as Promise<Order[]>);
+  const action = useAction();
   return (
     <>
-      <div class="head"><h1>Dossiers</h1><a class="secondary" href="#/dossiers/nieuw">Nieuw dossier</a></div>
+      <div class="head"><h1>Dossiers</h1>
+        <div class="actions" style="margin:0">
+          <button class="secondary" disabled={action.busy} onClick={() => action.run(exportPayments)}>Betalingen (csv)</button>
+          <a class="secondary" href="#/dossiers/nieuw">Nieuw dossier</a>
+        </div>
+      </div>
+      {action.message}
       {data ? <OrderList orders={data} /> : <Loading error={error} retry={reload} />}
     </>
   );
 }
 
-type Mail = { document_id: string; status: 'sending' | 'sent' | 'failed'; created_at: string };
+type Mail = { id: number; kind: keyof typeof mailKind; recipient: string; status: 'sending' | 'sent' | 'failed'; created_at: string };
+const mailStatus = { sending: 'wordt verstuurd', sent: 'verstuurd', failed: 'niet verstuurd' };
 
 function OrderDetail({ id }: { id: string }) {
   const { data, error, reload } = useData(async () => {
-    const order = await (get(supabase.from('orders').select(orderFields).eq('id', id).single()) as Promise<unknown> as Promise<Order>);
-    const ids = order.documents.map((d) => d.id);
-    const mails = ids.length
-      ? await get<Mail[] | null>(supabase.from('email_log').select('document_id, status, created_at').in('document_id', ids).order('id', { ascending: false }))
-      : [];
+    const [order, mails] = await Promise.all([
+      get(supabase.from('orders').select(orderFields).eq('id', id).single()) as Promise<unknown> as Promise<Order>,
+      get<Mail[] | null>(supabase.from('email_log').select('id, kind, recipient, status, created_at').eq('order_id', id).order('id', { ascending: false }).limit(50)),
+    ]);
     return { order, mails };
   }, [id]);
   const action = useAction();
@@ -173,13 +186,15 @@ function OrderDetail({ id }: { id: string }) {
     await reload();
   });
 
-  async function notify(documentId: string) {
+  async function notify(documentId: string, again = false) {
     await action.run(async () => {
       const { data } = await supabase.auth.getSession();
-      await callApi('document-ready', { document_id: documentId }, data.session?.access_token);
-    }, 'Het document staat klaar, maar de e-mail naar de klant is niet verstuurd.');
+      await callApi('document-ready', { document_id: documentId, again }, data.session?.access_token);
+    }, 'Het dossier is bijgewerkt, maar niet elke e-mail is verstuurd.');
     await reload();
   }
+  const certificates = byKind('certificate');
+  const open = !!(o.paid_at || o.released_at);
 
   return (
     <>
@@ -200,27 +215,24 @@ function OrderDetail({ id }: { id: string }) {
       </div>
       {action.message}
 
+      <Billing order={o} reload={reload} onOpened={async () => { if (certificates[0]) await notify(certificates[0].id, true); }} />
+
       <h2>Attesten</h2>
-      <p class="muted">Na het uploaden kan de klant het attest meteen downloaden en krijgt die een e-mail.</p>
-      <ul class="list">
-        {byKind('certificate').map((d) => {
-          const mail = mails.find((m) => m.document_id === d.id);
-          return (
-            <li key={d.id}><div class="row">
-              <span class="grow">{d.file_name}
-                <small class={mail?.status === 'failed' ? 'bad' : ''}>
-                  {!mail ? 'Klant nog niet gemaild' : mail.status === 'sent' ? `Klant gemaild op ${dateTime(mail.created_at)}`
-                    : mail.status === 'failed' ? 'E-mail niet verstuurd' : 'E-mail wordt verstuurd'}
-                </small>
-              </span>
-              <button class="secondary" disabled={action.busy} onClick={() => notify(d.id)}>{mail?.status === 'sent' ? 'Mail opnieuw' : 'Mail klant'}</button>
-              <DownloadButton doc={d} />
-              <DeleteButton doc={d} onDone={reload} />
-            </div></li>
-          );
-        })}
-      </ul>
-      <Upload orderId={o.id} kind="certificate" label="Attest uploaden" onUploaded={(docId) => notify(docId!)} />
+      <p class="muted">{!o.billing_confirmed_at ? 'Kies eerst wie betaalt en bewaar dat. Daarna kan u attesten uploaden.'
+        : open ? 'Attesten in dit dossier zijn vrijgegeven. De klant kan een nieuw attest meteen downloaden en krijgt een e-mail.'
+        : o.billing === 'online' ? `Het attest blijft op slot tot ${title(o.payer)} online betaald heeft. De betaallink gaat automatisch per e-mail.`
+        : o.hold ? 'Het attest blijft op slot tot u de factuur als betaald markeert.'
+        : 'Na het uploaden kan de klant het attest meteen downloaden en krijgt die een e-mail.'}</p>
+      {certificates.length > 0 && <ul class="list">
+        {certificates.map((d) => (
+          <li key={d.id}><div class="row">
+            <span class="grow">{d.file_name}<small>{dateTime(d.uploaded_at)}, {open ? 'vrijgegeven' : 'op slot'}</small></span>
+            <DownloadButton doc={d} />
+            <DeleteButton doc={d} onDone={reload} />
+          </div></li>
+        ))}
+      </ul>}
+      {o.billing_confirmed_at && <Upload orderId={o.id} kind="certificate" label="Attest uploaden" onUploaded={(docId) => notify(docId!)} />}
 
       <h2>Bestanden van de klant</h2>
       {byKind('client_file').length ? (
@@ -234,6 +246,20 @@ function OrderDetail({ id }: { id: string }) {
           ))}
         </ul>
       ) : <p class="muted">De klant heeft nog niets opgeladen.</p>}
+
+      {(mails.length > 0 || certificates.length > 0) && <>
+        <div class="head"><h2>E-mails</h2>
+          {certificates[0] && <button class="secondary" disabled={action.busy} onClick={() => notify(certificates[0].id, true)}>Mail opnieuw</button>}
+        </div>
+        <ul class="list">
+          {mails.map((m) => (
+            <li key={m.id}><div class="row">
+              <span class="grow">{mailKind[m.kind]}<small>{m.recipient}</small></span>
+              <span class={m.status === 'failed' ? 'bad' : 'muted'}>{mailStatus[m.status]}, {dateTime(m.created_at)}</span>
+            </div></li>
+          ))}
+        </ul>
+      </>}
     </>
   );
 }

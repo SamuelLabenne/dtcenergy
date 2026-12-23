@@ -1,0 +1,9 @@
+---
+import App from '../layouts/App.astro';
+import Pay from '../app/Pay';
+const home = import.meta.env.BASE_URL.replace(/\/$/, '') + '/';
+---
+<App title="Betalen">
+  <header><div class="wrap bar"><a class="brand" href={home}>DTC <span>Energy</span></a></div></header>
+  <main class="wrap login"><Pay client:only="preact" /></main>
+</App>
