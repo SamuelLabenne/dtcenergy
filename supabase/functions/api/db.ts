@@ -22,7 +22,7 @@ export function ok<T>({ data, error }: { data: T; error: unknown }): NonNullable
   return data as NonNullable<T>;
 }
 
-export type Settings = { site_url: string; mail_from: string; notify_email: string; admin_emails: string[] };
+export type Settings = { site_url: string; mail_from: string; notify_email: string; admin_emails: string[]; demo_payments: boolean };
 export const getSettings = async () => ok(await db.from('settings').select('*').single()) as Settings;
 
 // Daily limits per kind. The Resend account is shared, so a flood of requests

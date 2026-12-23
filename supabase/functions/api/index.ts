@@ -3,9 +3,11 @@
 //   login-link       public, always answers the same
 //   payment-info     anyone with the payment link
 //   start-payment    anyone with the payment link, or the logged-in payer
+//   demo-payment     demo only: result picked on the fake checkout
 //   mollie-webhook   called by Mollie
 //   document-ready   admin only
 import { ago, db, getSettings, HOUR, preflight, reply, send } from './db.ts';
+import { demoActive, finishDemo } from './demo.ts';
 import { requestMail } from './email.ts';
 import { sendLoginLink } from './login.ts';
 import { NoKeyError, orderByToken, paymentInfo, startPayment, webhook } from './mollie.ts';
@@ -105,6 +107,11 @@ Deno.serve(async (request) => {
       case 'payment-info': {
         const order = await orderByToken(body.token);
         return order ? reply(200, await paymentInfo(order)) : reply(404, { error: 'not found' });
+      }
+      case 'demo-payment': {
+        const order = (await demoActive()) ? await orderByToken(body.token) : null;
+        if (!order) return reply(404, { error: 'not found' });
+        return (await finishDemo(order, body.payment, body.status)) ? reply(200, { ok: true }) : reply(409, { error: 'payment not open' });
       }
       default: return reply(404, { error: 'not found' });
     }

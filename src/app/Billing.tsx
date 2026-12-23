@@ -75,7 +75,7 @@ export function Billing({ order: o, reload, onOpened }: {
         <ul class="list">
           {payments.map((p) => (
             <li key={p.id}><div class="row">
-              <span class="grow">{euro(p.amount_cents)}<small>{p.mollie_payment_id ? `Mollie ${p.mollie_payment_id}` : 'Handmatig'}, {dateTime(p.created_at)}</small></span>
+              <span class="grow">{euro(p.amount_cents)}<small>{!p.mollie_payment_id ? 'Handmatig' : p.mollie_payment_id.startsWith('tr_demo_') ? 'Testbetaling' : `Mollie ${p.mollie_payment_id}`}, {dateTime(p.created_at)}</small></span>
               {p.status === 'paid' && p.refunded_cents > 0 && <span class="muted">{euro(p.refunded_cents)} terugbetaald</span>}
               <span class="tag">{paymentStatus[p.status]}</span>
             </div></li>

@@ -1,4 +1,5 @@
 import { ago, db, getSettings, ok } from './db.ts';
+import { demoActive, isDemoId, startDemo } from './demo.ts';
 import { address, getOrder, isOpen, isPayable, mailPaid, payUrl, type Order } from './orders.ts';
 
 type Payment = {
@@ -45,7 +46,7 @@ async function sync(mollieId: string) {
 
 /** Mollie sends only an id, unsigned. We believe nothing until we asked back. */
 export async function webhook(id: string): Promise<boolean> {
-  if (!/^tr_\w{1,40}$/.test(id)) return true;
+  if (!/^tr_\w{1,40}$/.test(id) || isDemoId(id)) return true;
   const { data, error } = await db.from('payments').select('id').eq('mollie_payment_id', id).maybeSingle();
   if (error) throw error;
   if (!data) return true; // not ours
@@ -73,7 +74,7 @@ const latestPayment = async (orderId: string) => {
 /** What the payment page shows. Checks Mollie itself, in case a call got lost. */
 export async function paymentInfo(o: Order) {
   let last = await latestPayment(o.id);
-  if (last?.status === 'open' && !o.paid_at) {
+  if (last?.status === 'open' && !o.paid_at && !isDemoId(last.mollie_payment_id)) {
     try {
       const { unlocked } = await sync(last.mollie_payment_id);
       if (unlocked) EdgeRuntime.waitUntil(mailPaid(o.id).catch((e) => console.error('paid mail', e)));
@@ -96,7 +97,9 @@ declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void };
 export async function startPayment(o: Order): Promise<string | null> {
   if (!isPayable(o)) return null;
   const last = await latestPayment(o.id);
-  if (last?.status === 'open' && last.amount_cents === o.amount_cents && last.created_at > ago(45 * 60_000)) {
+  const reusable = last?.status === 'open' && last.amount_cents === o.amount_cents && last.created_at > ago(45 * 60_000);
+  if (await demoActive()) return startDemo(o, reusable && isDemoId(last.mollie_payment_id) ? last.mollie_payment_id : undefined);
+  if (reusable && !isDemoId(last.mollie_payment_id)) {
     const { payment, unlocked } = await sync(last.mollie_payment_id);
     if (unlocked) { await mailPaid(o.id); return null; }
     if (payment.status === 'open' && payment._links.checkout) return payment._links.checkout.href;

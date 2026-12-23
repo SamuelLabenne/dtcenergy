@@ -46,6 +46,9 @@ Refunds are done in Mollie and show up in the order.
 
 Only Mollie test keys are accepted, see `supabase/functions/api/mollie.ts`.
 
+Without a key, `settings.demo_payments = true` turns on a fake checkout
+(`/testbetaling/`) where anyone with a payment link picks the result. Demo only.
+
 GitHub Pages runs no server code. Payments, emails and other work that needs a
 secret key belong in Supabase Edge Functions, never in this site.
 
@@ -57,6 +60,7 @@ This repository is public: no secrets and no customer data.
 - Privacy statement, and spam protection on the quote form
 - Domain: `SITE_URL`, `BASE_PATH=/` and DNS. Leave the existing mail (MX) records alone.
 - Own Resend account and domain; the demo borrows another sending domain
+- Fake checkout: turn off `settings.demo_payments`, remove `demo.ts`, `DemoCheckout.tsx` and `testbetaling.astro`
 - Mollie: account of the business, live key, and remove the test key check
 - Turn off public sign-ups in Supabase Auth (unused here)
 - `PUBLIC_INDEXABLE=true`. Until then search engines are told to stay away.
