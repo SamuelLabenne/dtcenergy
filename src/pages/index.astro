@@ -1,0 +1,124 @@
+---
+import Base from '../layouts/Base.astro';
+import House from '../components/House.astro';
+import QuoteForm from '../components/QuoteForm.astro';
+import { site } from '../config/site';
+
+const steps = [
+  ['Aanvraag', 'U vult het formulier in met het adres van het pand en wat u nodig heeft.'],
+  ['Offerte', 'U krijgt een prijs per e-mail. U beslist daarna of u doorgaat.'],
+  ['Plaatsbezoek', 'We spreken een moment af en bekijken het pand ter plaatse.'],
+  ['Attest', 'U ontvangt uw attest digitaal, klaar voor de notaris, koper of huurder.'],
+];
+const questions = [
+  ['Wanneer heb ik een EPC nodig?', 'Zodra u een woning te koop of te huur aanbiedt. Het EPC moet er al zijn op het moment dat u adverteert.'],
+  ['Wanneer heb ik een asbestattest nodig?', 'Bij de verkoop van een gebouw van vóór 2001 in Vlaanderen. De koper moet de inhoud van het attest kennen voor de compromis getekend wordt.'],
+  ['Kan ik beide samen aanvragen?', 'Ja. Duid in het formulier zowel EPC als asbestattest aan, dan krijgt u één offerte.'],
+  ['Wat leg ik best klaar?', 'Voor een EPC: facturen, plannen en foto’s van isolatie, ramen en verwarming. Zonder bewijs kan een verbetering niet altijd meetellen.'],
+];
+---
+<Base>
+  <header>
+    <div class="wrap bar">
+      <a class="brand" href="#inhoud">DTC <span>Energy</span></a>
+      <nav aria-label="Hoofdmenu">
+        <a href="#attesten">Attesten</a>
+        <a href="#werkwijze">Werkwijze</a>
+        <a href="#vragen">Vragen</a>
+      </nav>
+      <a class="button compact" href="#offerte">Offerte aanvragen</a>
+    </div>
+  </header>
+
+  <main id="inhoud">
+    <section class="hero">
+      <div class="wrap split">
+        <div>
+          <h1>EPC en asbestattest voor uw pand</h1>
+          <div class="switch" role="group" aria-label="Ik ben">
+            <button type="button" data-audience-button="private" aria-pressed="true">Particulier</button>
+            <button type="button" data-audience-button="professional" aria-pressed="false">Professioneel</button>
+          </div>
+          <p class="lead" data-only="private">Verkoopt of verhuurt u uw woning? Vraag een offerte aan voor de attesten die u nodig heeft.</p>
+          <p class="lead" data-only="professional" hidden>Makelaar, syndicus of eigenaar van bedrijfspanden? Vraag attesten aan voor elk pand in uw portefeuille.</p>
+          <a class="button" href="#offerte">Offerte aanvragen</a>
+        </div>
+        <House />
+      </div>
+    </section>
+
+    <section id="attesten">
+      <div class="wrap">
+        <h2>Welk attest heeft u nodig?</h2>
+        <div class="two">
+          <article>
+            <h3>EPC</h3>
+            <p>Het energieprestatiecertificaat toont hoe energiezuinig een pand is. Woningen krijgen een label van A+ tot F.</p>
+            <p data-only="private"><strong>Nodig bij</strong> verkoop en verhuur van een huis, appartement of studio.</p>
+            <p data-only="professional" hidden><strong>Nodig bij</strong> verkoop en verhuur van woningen. Voor kantoren, winkels en andere niet-residentiële panden bekijken we welk type EPC van toepassing is.</p>
+            <a href="#offerte" data-service="epc">Offerte voor een EPC</a>
+          </article>
+          <article>
+            <h3>Asbestattest</h3>
+            <p>Het asbestattest beschrijft waar er asbest in een gebouw zit, in welke staat het is en wat u er het best mee doet.</p>
+            <p data-only="private"><strong>Nodig bij</strong> verkoop van een woning van vóór 2001.</p>
+            <p data-only="professional" hidden><strong>Nodig bij</strong> verkoop van een gebouw van vóór 2001, ook voor bedrijfspanden. Appartementsgebouwen hebben er ook een nodig voor de gemeenschappelijke delen.</p>
+            <a href="#offerte" data-service="asbestos">Offerte voor een asbestattest</a>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="werkwijze" class="tinted">
+      <div class="wrap">
+        <h2>Van aanvraag tot attest</h2>
+        <ol class="steps">
+          {steps.map(([title, body], i) => (
+            <li><span aria-hidden="true">{i + 1}</span><h3>{title}</h3><p>{body}</p></li>
+          ))}
+        </ol>
+      </div>
+    </section>
+
+    <section id="vragen">
+      <div class="wrap faq">
+        <h2>Veelgestelde vragen</h2>
+        <div>
+          {questions.map(([q, a]) => <details><summary>{q}</summary><p>{a}</p></details>)}
+        </div>
+      </div>
+    </section>
+
+    <section id="offerte" class="quote">
+      <div class="wrap split">
+        <div>
+          <h2>Vraag uw offerte aan</h2>
+          <p class="lead">Vertel ons over het pand. U krijgt een prijs per e-mail en zit nergens aan vast.</p>
+          {site.phone && <p>Liever bellen? <a href={`tel:${site.phone.replace(/\s/g, '')}`}>{site.phone}</a></p>}
+        </div>
+        <div><QuoteForm /></div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <strong>{site.name}</strong>
+      <span>{[site.address, site.vat, site.email].filter(Boolean).join(', ') || 'EPC en asbestattesten'}</span>
+    </div>
+  </footer>
+</Base>
+
+<script>
+  import { audienceFromUrl, setAudience, type Audience } from '../scripts/audience';
+
+  setAudience(audienceFromUrl());
+  document.querySelectorAll<HTMLElement>('[data-audience-button]').forEach((b) =>
+    b.addEventListener('click', () => setAudience(b.dataset.audienceButton as Audience)),
+  );
+  document.querySelectorAll<HTMLElement>('[data-service]').forEach((a) =>
+    a.addEventListener('click', () => {
+      document.querySelector<HTMLInputElement>(`[name=services][value=${a.dataset.service}]`)!.checked = true;
+    }),
+  );
+</script>

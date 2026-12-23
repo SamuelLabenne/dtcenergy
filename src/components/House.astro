@@ -1,0 +1,82 @@
+---
+// Section drawing of a house. The marks show what is checked per certificate.
+const marks = {
+  epc: [
+    [250, 112, 'Dakisolatie'],
+    [118, 236, 'Ramen en glas'],
+    [392, 330, 'Verwarming'],
+    [60, 300, 'Muren'],
+  ],
+  asbestos: [
+    [330, 146, 'Dakleien'],
+    [392, 78, 'Schouwbuis'],
+    [300, 372, 'Leidingisolatie'],
+    [160, 283, 'Vloertegels'],
+  ],
+} as const;
+---
+<figure class="house" data-view="epc">
+  <div class="tabs" role="group" aria-label="Toon wat we bekijken voor">
+    <button type="button" data-show="epc" aria-pressed="true">EPC</button>
+    <button type="button" data-show="asbestos" aria-pressed="false">Asbestattest</button>
+  </div>
+  <svg viewBox="0 0 500 440" role="img" aria-label="Doorsnede van een woning met de plaatsen die we controleren">
+    <g class="lines">
+      <path class="thick" d="M60 400V190L250 66l190 124v210" />
+      <path class="thick" d="M36 206 250 66l214 140" />
+      <path d="M36 194 250 54l214 140" />
+      <path d="M374 135V62h36v97M368 62h48" />
+      <path d="M60 190h380M60 290h380M60 296h380M250 296v104M210 190v100" />
+      <path class="thick" d="M10 400h480" />
+      <path d="M84 214h68v44H84zM118 214v44M296 214h84v44h-84zM338 214v44" />
+      <path d="M96 400v-78h48v78M136 362v6" />
+      <path d="M368 312h48v56h-48zM380 326h24M392 312v-16M368 356h-68v44M392 296V147" />
+      <path d="M216 290v-14h-12v-14h-12v-14h-12v-14" />
+      <path class="hatch" d="M20 412l12-12M50 412l12-12M80 412l12-12M110 412l12-12M140 412l12-12M170 412l12-12M200 412l12-12M230 412l12-12M260 412l12-12M290 412l12-12M320 412l12-12M350 412l12-12M380 412l12-12M410 412l12-12M440 412l12-12M470 412l12-12" />
+    </g>
+    {Object.entries(marks).map(([view, items]) => (
+      <g class="marks" data-marks={view}>
+        {items.map(([x, y], i) => (
+          <g>
+            <circle cx={x} cy={y} r="15" />
+            <text x={x} y={y + 5.5} text-anchor="middle">{i + 1}</text>
+          </g>
+        ))}
+      </g>
+    ))}
+  </svg>
+  {Object.entries(marks).map(([view, items]) => (
+    <ol data-marks={view}>
+      {items.map(([, , label], i) => <li><span>{i + 1}</span>{label}</li>)}
+    </ol>
+  ))}
+</figure>
+
+<style>
+  .house { margin: 0; }
+  .tabs { display: inline-flex; gap: 4px; padding: 4px; border: 1px solid var(--line-on-blue); border-radius: 8px; }
+  .tabs button { font: inherit; font-weight: 600; font-size: .95rem; color: #fff; background: none; border: 0; border-radius: 5px; padding: .5rem .9rem; min-height: 40px; cursor: pointer; }
+  .tabs button[aria-pressed='true'] { background: #fff; color: var(--blue); }
+  svg { display: block; width: 100%; height: auto; margin: 1rem 0; }
+  .lines { fill: none; stroke: #b9cdf0; stroke-width: 1.5; stroke-linejoin: round; }
+  .thick { stroke: #fff; stroke-width: 3; }
+  .hatch { stroke-width: 1; }
+  circle { fill: var(--yellow); }
+  text { fill: var(--ink); font-size: 16px; font-weight: 700; }
+  ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: .5rem 1rem; }
+  li { display: flex; align-items: center; gap: .6rem; }
+  li span { flex: none; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--yellow); color: var(--ink); font-weight: 700; font-size: .85rem; display: grid; place-items: center; }
+  .house[data-view='epc'] [data-marks='asbestos'],
+  .house[data-view='asbestos'] [data-marks='epc'] { display: none; }
+</style>
+
+<script>
+  const house = document.querySelector<HTMLElement>('.house')!;
+  const tabs = house.querySelectorAll<HTMLButtonElement>('[data-show]');
+  tabs.forEach((tab) =>
+    tab.addEventListener('click', () => {
+      house.dataset.view = tab.dataset.show!;
+      tabs.forEach((t) => t.setAttribute('aria-pressed', String(t === tab)));
+    }),
+  );
+</script>

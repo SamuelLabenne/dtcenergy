@@ -1,0 +1,174 @@
+---
+import { site } from '../config/site';
+---
+<form id="quote-form" novalidate>
+  <fieldset class="choice">
+    <legend>Ik vraag aan als</legend>
+    <div class="row">
+      <label class="pick"><input type="radio" name="customer_type" value="private" checked /> Particulier</label>
+      <label class="pick"><input type="radio" name="customer_type" value="professional" /> Professioneel</label>
+    </div>
+  </fieldset>
+
+  <fieldset class="choice" aria-describedby="services-error">
+    <legend>Wat heeft u nodig?</legend>
+    <div class="row">
+      <label class="pick"><input type="checkbox" name="services" value="epc" /> EPC</label>
+      <label class="pick"><input type="checkbox" name="services" value="asbestos" /> Asbestattest</label>
+      <label class="pick"><input type="checkbox" name="services" value="other" /> Iets anders</label>
+    </div>
+    <p class="error" id="services-error"></p>
+  </fieldset>
+
+  <div class="grid" data-only="professional" hidden>
+    <label class="field">Bedrijf of kantoor
+      <input name="company_name" autocomplete="organization" maxlength="160" minlength="2" required disabled />
+      <span class="error"></span>
+    </label>
+    <label class="field">Btw-nummer (optioneel)
+      <input name="vat_number" maxlength="20" disabled />
+      <span class="error"></span>
+    </label>
+  </div>
+
+  <div class="grid">
+    <label class="field wide">Straat en nummer van het pand
+      <input name="property_street" maxlength="160" minlength="2" required />
+      <span class="error"></span>
+    </label>
+    <label class="field">Postcode
+      <input name="property_postal_code" inputmode="numeric" pattern="[1-9][0-9]{3}" maxlength="4" required data-hint="Vul een postcode van 4 cijfers in." />
+      <span class="error"></span>
+    </label>
+    <label class="field">Gemeente
+      <input name="property_city" maxlength="80" minlength="2" required />
+      <span class="error"></span>
+    </label>
+    <label class="field wide">Uw naam
+      <input name="name" autocomplete="name" maxlength="120" minlength="2" required />
+      <span class="error"></span>
+    </label>
+    <label class="field">E-mail
+      <input name="email" type="email" autocomplete="email" maxlength="254" pattern="[^@\s]+@[^@\s]+\.[^@\s]+" required data-hint="Vul een geldig e-mailadres in." />
+      <span class="error"></span>
+    </label>
+    <label class="field">Telefoon (optioneel)
+      <input name="phone" type="tel" autocomplete="tel" maxlength="40" />
+      <span class="error"></span>
+    </label>
+    <label class="field wide">Opmerking (optioneel)
+      <textarea name="message" rows="3" maxlength="2000"></textarea>
+      <span class="error"></span>
+    </label>
+  </div>
+
+  <div class="trap" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off" /></label></div>
+
+  <button class="button" type="submit">Offerte aanvragen</button>
+  <p class="small">We gebruiken deze gegevens alleen om uw aanvraag te beantwoorden.</p>
+  <p class="status" role="status" tabindex="-1"></p>
+</form>
+
+<div class="done" id="quote-done" tabindex="-1" hidden>
+  <h3>Uw aanvraag is verstuurd</h3>
+  <p>{site.name} bekijkt uw aanvraag en stuurt een offerte naar <strong id="quote-email"></strong>.</p>
+</div>
+
+<style>
+  form, .done { background: #fff; border-radius: 12px; padding: clamp(1.25rem, 4vw, 2.25rem); }
+  fieldset { border: 0; margin: 0 0 1.5rem; padding: 0; min-width: 0; }
+  legend { font-weight: 700; padding: 0; margin-bottom: .6rem; }
+  .row { display: flex; flex-wrap: wrap; gap: .5rem; }
+  .pick { display: flex; align-items: center; gap: .55rem; border: 1px solid var(--border); border-radius: 8px; padding: .65rem 1rem; min-height: 46px; cursor: pointer; }
+  .pick:has(:checked) { border-color: var(--blue); background: var(--tint); font-weight: 600; }
+  .pick:has(:focus-visible) { outline: 3px solid var(--blue); outline-offset: 2px; }
+  .pick input { accent-color: var(--blue); width: 1.1rem; height: 1.1rem; margin: 0; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.1rem; margin-bottom: 1.1rem; }
+  .grid[hidden] { display: none; }
+  .wide { grid-column: 1 / -1; }
+  .field { display: block; font-weight: 600; min-width: 0; }
+  .field input, .field textarea { display: block; width: 100%; margin-top: .35rem; font: inherit; font-weight: 400; color: inherit; background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: .7rem .8rem; }
+  .field [aria-invalid='true'] { border-color: var(--red); }
+  .error { display: block; color: var(--red); font-size: .9rem; font-weight: 500; margin: .3rem 0 0; }
+  .error:empty { display: none; }
+  .trap { position: absolute; left: -9999px; }
+  .small { font-size: .9rem; color: var(--muted); margin: .9rem 0 0; }
+  .status:empty { display: none; }
+  .status { color: var(--red); font-weight: 600; margin: 1rem 0 0; }
+  .done h3 { margin: 0 0 .5rem; font-size: 1.5rem; }
+  .done p { margin: 0; }
+  @media (max-width: 560px) { .grid { grid-template-columns: 1fr; } }
+</style>
+
+<script>
+  import { audience, setAudience } from '../scripts/audience';
+  import { sendQuoteRequest, NotConnectedError } from '../scripts/quote';
+
+  const form = document.querySelector<HTMLFormElement>('#quote-form')!;
+  const button = form.querySelector<HTMLButtonElement>('button[type=submit]')!;
+  const status = form.querySelector<HTMLElement>('.status')!;
+  const fields = () =>
+    [...form.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('.field input, .field textarea')].filter((f) => !f.disabled);
+
+  form.querySelectorAll<HTMLInputElement>('[name=customer_type]').forEach((radio) =>
+    radio.addEventListener('change', () => setAudience(radio.value as 'private' | 'professional')),
+  );
+
+  function check(field: HTMLInputElement | HTMLTextAreaElement) {
+    field.value = field.value.trim();
+    const error = field.parentElement!.querySelector<HTMLElement>('.error')!;
+    const missing = field.validity.valueMissing;
+    error.textContent = field.validity.valid ? '' : missing ? 'Dit veld is verplicht.' : (field.dataset.hint ?? 'Controleer dit veld.');
+    field.setAttribute('aria-invalid', String(!field.validity.valid));
+    return field.validity.valid;
+  }
+  form.addEventListener('focusout', (e) => {
+    const f = e.target as HTMLInputElement;
+    if (f.matches('.field input, .field textarea') && f.hasAttribute('aria-invalid')) check(f);
+  });
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    status.textContent = '';
+    const invalid = fields().filter((f) => !check(f));
+    const data = new FormData(form);
+    const services = data.getAll('services') as string[];
+    document.querySelector('#services-error')!.textContent = services.length ? '' : 'Kies minstens één optie.';
+    if (!services.length) return form.querySelector<HTMLInputElement>('[name=services]')!.focus();
+    if (invalid.length) return invalid[0].focus();
+
+    const text = (name: string) => (data.get(name) as string | null) || null;
+    button.disabled = true;
+    button.textContent = 'Bezig met versturen';
+    try {
+      if (!text('website')) {
+        await sendQuoteRequest({
+          customer_type: audience(),
+          services,
+          name: text('name'),
+          company_name: text('company_name'),
+          vat_number: text('vat_number'),
+          email: text('email'),
+          phone: text('phone'),
+          property_street: text('property_street'),
+          property_postal_code: text('property_postal_code'),
+          property_city: text('property_city'),
+          message: text('message'),
+        });
+      }
+      document.querySelector('#quote-email')!.textContent = text('email');
+      const done = document.querySelector<HTMLElement>('#quote-done')!;
+      form.hidden = true;
+      done.hidden = false;
+      done.focus();
+    } catch (error) {
+      status.textContent =
+        error instanceof NotConnectedError
+          ? 'Dit is een demo: het formulier is nog niet gekoppeld, uw aanvraag is niet verstuurd.'
+          : 'Versturen is niet gelukt. Uw gegevens staan er nog, probeer het opnieuw.';
+    } finally {
+      button.disabled = false;
+      button.textContent = 'Offerte aanvragen';
+    }
+  });
+</script>
