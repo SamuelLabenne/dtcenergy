@@ -1,0 +1,33 @@
+---
+import Legal from '../layouts/Legal.astro';
+import { shown } from '../config/site';
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+---
+<Legal title="Juridische info" updated="24 december 2026"
+  description="Bedrijfsgegevens, erkenningen en contactgegevens van DTC Energy.">
+  <h2>Onderneming</h2>
+  <dl>
+    <dt>Naam en rechtsvorm</dt><dd>{shown.legalName}</dd>
+    <dt>Adres</dt><dd>{shown.address}</dd>
+    <dt>Ondernemingsnummer</dt><dd>{shown.companyNumber}</dd>
+    <dt>Btw-nummer</dt><dd>{shown.vat}</dd>
+    <dt>E-mail</dt><dd>{shown.email}</dd>
+    <dt>Telefoon</dt><dd>{shown.phone}</dd>
+  </dl>
+
+  <h2>Erkenningen en toezicht</h2>
+  <dl>
+    <dt>EPC</dt><dd>Energiedeskundige, erkenningsnummer {shown.epcNumber}. Toezicht: Vlaams Energie- en Klimaatagentschap (VEKA).</dd>
+    <dt>Asbestattest</dt><dd>Gecertificeerd asbestdeskundige inventarisatie, certificaatnummer {shown.asbestosNumber}. Toezicht: OVAM.</dd>
+    <dt>Elektrische keuring</dt><dd>Uitgevoerd door een erkend controleorganisme: {shown.inspectionBody}. Toezicht: FOD Economie.</dd>
+    <dt>Beroepsverzekering</dt><dd>{shown.insurance}</dd>
+  </dl>
+
+  <h2>Klachten</h2>
+  <p>Laat het ons eerst weten via {shown.email}, dan zoeken we een oplossing. Komen we er niet uit, dan kunt u als consument terecht bij de <a href="https://consumentenombudsdienst.be">Consumentenombudsdienst</a>.</p>
+
+  <h2>Gebruik van deze website</h2>
+  <p>De teksten op deze site geven algemene informatie. Ze vervangen geen advies over uw pand. Teksten, logo en ontwerp mag u niet overnemen zonder toestemming.</p>
+
+  <p>Lees ook de <a href={`${base}/voorwaarden/`}>voorwaarden</a>, de <a href={`${base}/privacy/`}>privacyverklaring</a> en het <a href={`${base}/cookies/`}>cookiebeleid</a>.</p>
+</Legal>

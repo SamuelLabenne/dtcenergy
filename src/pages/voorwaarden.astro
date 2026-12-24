@@ -1,0 +1,55 @@
+---
+import Legal from '../layouts/Legal.astro';
+import { shown } from '../config/site';
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+---
+<Legal title="Algemene voorwaarden" updated="24 december 2026"
+  description="Voorwaarden voor een EPC, asbestattest of elektrische keuring bij DTC Energy, met uw herroepingsrecht.">
+  <h2>1. Toepassing</h2>
+  <p>Deze voorwaarden gelden voor elke opdracht aan {shown.legalName}. U krijgt ze bij de offerte. Wat we in de offerte anders afspreken, gaat voor. Consumenten behouden altijd hun wettelijke rechten.</p>
+
+  <h2>2. Offerte en opdracht</h2>
+  <p>Een aanvraag via de website is gratis en verplicht u tot niets. De overeenkomst ontstaat pas als u onze offerte schriftelijk aanvaardt, bijvoorbeeld per e-mail. In de offerte staan de dienst, de prijs en hoe lang het aanbod geldt.</p>
+
+  <h2>3. Prijs en betaling</h2>
+  <p>Prijzen voor consumenten zijn inclusief btw. Consumenten betalen online zodra het attest klaar is. Na de betaling kunt u het attest downloaden. Professionele klanten krijgen een factuur. In overleg kan het anders.</p>
+  <p>Betaalt een consument te laat, dan sturen we eerst een gratis herinnering. Daarna heeft u minstens 14 dagen om te betalen. Pas dan kunnen we kosten vragen, en nooit meer dan boek XIX van het Wetboek van economisch recht toelaat.</p>
+
+  <h2>4. Wat we van u nodig hebben</h2>
+  <ul>
+    <li>Toegang tot alle ruimtes van het pand, ook kelder, zolder en technische ruimtes.</li>
+    <li>De documenten die u heeft, zoals plannen, facturen en vorige attesten. Zonder bewijs moeten we soms met standaardwaarden rekenen.</li>
+    <li>Juiste informatie, en toestemming van de eigenaar of bewoner als u dat niet zelf bent.</li>
+  </ul>
+
+  <h2>5. Uitvoering</h2>
+  <p>We werken volgens de regels die voor het attest gelden. Het resultaat hangt af van het pand, dus een bepaald label of een goedgekeurde installatie kunnen we niet beloven. Een elektrische keuring gebeurt door een erkend controleorganisme.</p>
+
+  <h2 id="herroeping">6. Herroepingsrecht voor consumenten</h2>
+  <p>Sluit u de overeenkomst op afstand, bijvoorbeeld per e-mail, dan kunt u ze binnen 14 dagen zonder reden herroepen. De termijn begint op de dag na het sluiten van de overeenkomst. Laat het ons binnen die termijn duidelijk weten via {shown.email} of per brief naar {shown.address}. U mag het formulier hieronder gebruiken, maar dat hoeft niet.</p>
+  <p>We betalen u dan binnen 14 dagen terug wat u al betaald heeft, op dezelfde manier als u betaalde.</p>
+  <p><strong>Wilt u dat we vroeger beginnen?</strong> Dan moet u dat uitdrukkelijk vragen.</p>
+  <ul>
+    <li>Herroept u nadat we begonnen zijn, dan betaalt u het deel dat al is uitgevoerd.</li>
+    <li>Is de dienst volledig uitgevoerd, dan vervalt uw herroepingsrecht, als u daar vooraf uitdrukkelijk mee akkoord ging.</li>
+  </ul>
+
+  <h3>Modelformulier voor herroeping</h3>
+  <div class="draft">
+    <p>Dit formulier alleen invullen en terugzenden als u de overeenkomst wilt herroepen.</p>
+    <p>Aan {shown.legalName}, {shown.address}, {shown.email}:</p>
+    <p>Ik/Wij (*) deel/delen (*) u hierbij mede dat ik/wij (*) onze overeenkomst betreffende de levering van de volgende dienst herroep/herroepen (*):</p>
+    <p>Besteld op:<br />Naam/Namen consument(en):<br />Adres consument(en):<br />Handtekening van consument(en) (alleen wanneer dit formulier op papier wordt ingediend):<br />Datum:</p>
+    <p>(*) Doorhalen wat niet van toepassing is.</p>
+  </div>
+
+  <h2>7. Fouten en klachten</h2>
+  <p>Klopt er iets niet in het attest? Meld het zo snel mogelijk via {shown.email}. Een fout van ons verbeteren we gratis. We zijn aansprakelijk volgens de wet. Onze beroepsverzekering: {shown.insurance}.</p>
+  <p>Consumenten kunnen met een klacht ook terecht bij de <a href="https://consumentenombudsdienst.be">Consumentenombudsdienst</a>.</p>
+
+  <h2>8. Uw gegevens</h2>
+  <p>In de <a href={`${base}/privacy/`}>privacyverklaring</a> leest u hoe we met uw gegevens omgaan. Uw dossier wordt na de bewaartermijn verwijderd. Bewaar uw attest dus ook zelf.</p>
+
+  <h2>9. Recht en rechtbank</h2>
+  <p>Het Belgische recht geldt. Bij een geschil met een professionele klant is de rechtbank van onze zetel bevoegd. Voor consumenten gelden de wettelijke regels.</p>
+</Legal>

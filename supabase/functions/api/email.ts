@@ -15,7 +15,8 @@ function layout(title: string, body: string, button?: { label: string; url: stri
 <table role="presentation" width="100%" style="max-width:560px;background:#ffffff;border-radius:12px" cellpadding="0" cellspacing="0">
 <tr><td style="background:#12397a;color:#ffffff;padding:18px 28px;font-size:20px;border-radius:12px 12px 0 0"><b>DTC</b> Energy</td></tr>
 <tr><td style="padding:28px"><h1 style="margin:0 0 16px;font-size:24px;line-height:1.2">${esc(title)}</h1>${body}${action}</td></tr>
-</table></td></tr></table></body></html>`;
+</table>
+<p style="font-size:13px;color:#53606f"><a href="{{site}}/privacy/" style="color:#53606f">Hoe we met uw gegevens omgaan</a></p></td></tr></table></body></html>`;
 }
 
 const services: Record<string, string> = { epc: 'EPC', asbestos: 'Asbestattest', electrical: 'Elektrische keuring', other: 'Iets anders' };

@@ -49,6 +49,19 @@ Only Mollie test keys are accepted, see `supabase/functions/api/mollie.ts`.
 Without a key, `settings.demo_payments = true` turns on a fake checkout
 (`/testbetaling/`) where anyone with a payment link picks the result. Demo only.
 
+## Privacy and automatic deletion
+
+`/privacy/`, `/cookies/`, `/voorwaarden/` and `/juridisch/`. A missing detail in `site.ts`
+shows as `[detail]` and marks the page as a draft.
+
+Every night the database deletes what is past its term (`private.delete_expired`), and the
+function then deletes the files nothing refers to any more. The terms are in the
+`retention` migration and on `/privacy/`: change both together. An order with a complaint
+or dispute can be excluded in the admin screen, which also shows what goes in the next
+90 days. `settings.api_url` must hold the address of the function.
+
+Not covered: mailboxes, Resend, Mollie, Billit and the government databases.
+
 GitHub Pages runs no server code. Payments, emails and other work that needs a
 secret key belong in Supabase Edge Functions, never in this site.
 
@@ -57,7 +70,9 @@ This repository is public: no secrets and no customer data.
 ## Before go-live
 
 - Business details, logo and certification numbers in `site.ts` and the page
-- Privacy statement, and spam protection on the quote form
+- Legal pages: fill in the details in `site.ts` and have a lawyer check the texts. Sign the
+  data processing agreements of Supabase, GitHub, Resend, Mollie and Billit.
+- Spam protection on the quote form
 - Domain: `SITE_URL`, `BASE_PATH=/` and DNS. Leave the existing mail (MX) records alone.
 - Own Resend account and domain; the demo borrows another sending domain
 - Fake checkout: turn off `settings.demo_payments`, remove `demo.ts`, `DemoCheckout.tsx` and `testbetaling.astro`

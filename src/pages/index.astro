@@ -2,6 +2,7 @@
 import Base from '../layouts/Base.astro';
 import House from '../components/House.astro';
 import QuoteForm from '../components/QuoteForm.astro';
+import Footer from '../components/Footer.astro';
 import { site } from '../config/site';
 
 const steps = [
@@ -121,12 +122,7 @@ const sessionKey = `sb-${new URL(import.meta.env.PUBLIC_SUPABASE_URL || 'http://
     </section>
   </main>
 
-  <footer>
-    <div class="wrap">
-      <strong>{site.name}</strong>
-      <span>{[site.address, site.vat, site.email].filter(Boolean).join(', ') || 'EPC, asbestattest en elektrische keuring'}</span>
-    </div>
-  </footer>
+  <Footer />
 </Base>
 
 <script>

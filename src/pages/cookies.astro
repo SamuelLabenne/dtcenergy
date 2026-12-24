@@ -1,0 +1,26 @@
+---
+import Legal from '../layouts/Legal.astro';
+import { shown } from '../config/site';
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+---
+<Legal title="Cookiebeleid" updated="24 december 2026"
+  description="De website van DTC Energy plaatst geen cookies om u te volgen. Lees wat we wel op uw toestel bewaren.">
+  <p>Deze website plaatst geen cookies. We gebruiken geen statistieken, reclame of knoppen van sociale media die u volgen. Daarom ziet u ook geen cookiemelding.</p>
+
+  <h2>Wat we wel op uw toestel bewaren</h2>
+  <p>Logt u in op uw portaal, dan bewaart uw browser dat u ingelogd bent. Dat gebeurt in de lokale opslag van uw browser, waarvoor dezelfde regels gelden als voor cookies.</p>
+  <table>
+    <thead><tr><th>Naam</th><th>Doel</th><th>Hoe lang</th></tr></thead>
+    <tbody><tr><td><code>sb-…-auth-token</code></td><td>Houdt u ingelogd op het portaal. Alleen onze website en onze loginleverancier Supabase gebruiken deze gegevens.</td><td>Tot u uitlogt of de gegevens van deze site in uw browser wist</td></tr></tbody>
+  </table>
+  <p>Dit is strikt noodzakelijk voor een dienst die u zelf vraagt. Daarvoor is geen toestemming nodig (art. 10/2 van de wet van 30 juli 2018). Zonder deze gegevens kunt u niet inloggen, maar de rest van de site werkt gewoon.</p>
+
+  <h2>Wissen</h2>
+  <p>Klik op Uitloggen in uw portaal of wis de sitegegevens in de instellingen van uw browser.</p>
+
+  <h2>Andere websites</h2>
+  <p>Betaalt u online, dan gaat u naar de betaalpagina van Mollie. Daar geldt het cookiebeleid van Mollie. Dat geldt ook voor andere websites waar we naar verwijzen.</p>
+
+  <h2>Vragen en wijzigingen</h2>
+  <p>Gaan we later cookies gebruiken die niet noodzakelijk zijn, dan vragen we eerst uw toestemming en passen we deze pagina aan. Vragen mailt u naar {shown.email}. Lees ook onze <a href={`${base}/privacy/`}>privacyverklaring</a>.</p>
+</Legal>

@@ -1,0 +1,73 @@
+---
+import Legal from '../layouts/Legal.astro';
+import { shown } from '../config/site';
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+// The terms below are carried out by supabase/migrations/*_retention.sql: change both together.
+---
+<Legal title="Privacyverklaring" updated="24 december 2026"
+  description="Welke persoonsgegevens DTC Energy verwerkt, waarom, hoe lang we ze bewaren en welke rechten u heeft.">
+  <h2>Wie is verantwoordelijk?</h2>
+  <p>{shown.legalName}, {shown.address}, ondernemingsnummer {shown.companyNumber}, is verantwoordelijk voor de verwerking van uw persoonsgegevens. Voor vragen over privacy mailt u naar {shown.email}.</p>
+
+  <h2>Welke gegevens gebruiken we en waarom?</h2>
+  <table>
+    <thead><tr><th>Gegevens</th><th>Waarvoor</th><th>Rechtsgrond</th></tr></thead>
+    <tbody>
+      <tr><td>Offerteaanvraag</td><td>Naam, e-mail, telefoon, bedrijf, btw-nummer, adres van het pand en uw opmerking, om een offerte te maken en u te antwoorden.</td><td>Stappen op uw vraag vóór een overeenkomst (art. 6.1.b AVG)</td></tr>
+      <tr><td>Dossier</td><td>Contactgegevens, pand, afspraak, attesten en bestanden die u oplaadt, zoals plannen, facturen en foto's, om het attest op te maken en te bezorgen.</td><td>Uitvoering van de overeenkomst (art. 6.1.b) en de regels voor het attest (art. 6.1.c)</td></tr>
+      <tr><td>Facturen en betalingen</td><td>Bedrag, datum, status en betaalreferentie, voor de betaling en de boekhouding. We zien of bewaren uw kaartgegevens niet.</td><td>Overeenkomst (art. 6.1.b) en wettelijke plicht (art. 6.1.c)</td></tr>
+      <tr><td>Login</td><td>E-mailadres en tijdstip van inloggen, om u veilig toegang te geven tot uw dossier.</td><td>Overeenkomst (art. 6.1.b)</td></tr>
+      <tr><td>Verzonden e-mails en wijzigingen</td><td>Welke e-mail wanneer naar wie ging en wie een dossier wijzigde, om fouten te vinden en misbruik tegen te gaan.</td><td>Gerechtvaardigd belang: een veilige en controleerbare dienst (art. 6.1.f)</td></tr>
+      <tr><td>Technische gegevens</td><td>IP-adres en tijdstip van uw bezoek. Onze hostingbedrijven registreren die om de site te tonen en te beveiligen.</td><td>Gerechtvaardigd belang: een veilige website (art. 6.1.f)</td></tr>
+    </tbody>
+  </table>
+  <p>Zonder de verplichte velden in het formulier kunnen we geen offerte of attest maken. We sturen geen reclame, verkopen geen gegevens en nemen geen automatische beslissingen over u.</p>
+  <p>Vraagt een makelaar, notaris of eigenaar een attest aan voor een pand waar u eigenaar of bewoner van bent? Dan kregen we uw gegevens van die persoon.</p>
+
+  <h2>Wie krijgt uw gegevens?</h2>
+  <p>Alleen wie ze nodig heeft:</p>
+  <ul>
+    <li><strong>Overheid.</strong> EPC-gegevens gaan naar de energieprestatiedatabank van de Vlaamse overheid en asbestgegevens naar de asbestinventarisdatabank van OVAM. Dat is verplicht om een geldig attest te maken.</li>
+    <li><strong>Betrokkenen bij hetzelfde dossier.</strong> Wie het attest bestelt, wie betaalt en wie u of de besteller toegang geeft, zoals een makelaar, kan het dossier en de bestanden bekijken.</li>
+    <li><strong>Labo en keuringsorganisme.</strong> Een erkend labo onderzoekt asbeststalen. Een elektrische keuring gebeurt door een erkend controleorganisme: {shown.inspectionBody}.</li>
+    <li><strong>Boekhouder</strong>, voor de wettelijke boekhouding.</li>
+  </ul>
+  <p>Deze bedrijven verwerken gegevens om onze dienst te laten werken:</p>
+  <table>
+    <thead><tr><th>Bedrijf</th><th>Dienst</th><th>Plaats</th></tr></thead>
+    <tbody>
+      <tr><td>Supabase</td><td>Database, bestanden en login</td><td>Opslag in Duitsland (Frankfurt), Amerikaans moederbedrijf</td></tr>
+      <tr><td>GitHub (Microsoft)</td><td>Hosting van de website</td><td>Wereldwijd netwerk, Amerikaans bedrijf</td></tr>
+      <tr><td>Resend</td><td>Versturen van e-mails</td><td>Verenigde Staten</td></tr>
+      <tr><td>Mollie</td><td>Online betalingen, zelf verantwoordelijk voor de betaalgegevens</td><td>Nederland</td></tr>
+      <tr><td>Billit</td><td>Facturen</td><td>België</td></tr>
+    </tbody>
+  </table>
+  <p>Gaan gegevens naar een land buiten de Europese Economische Ruimte, dan gebeurt dat met de waarborgen die de AVG vraagt: een adequaatheidsbesluit, zoals het gegevenskader tussen de EU en de VS, of de modelcontracten van de Europese Commissie. U kunt hierover meer informatie vragen.</p>
+
+  <h2 id="bewaren">Hoe lang bewaren we uw gegevens?</h2>
+  <p>Is de termijn voorbij, dan verwijdert ons systeem de gegevens en bestanden automatisch. Dat gebeurt elke nacht.</p>
+  <table>
+    <thead><tr><th>Gegevens</th><th>Termijn</th><th>Waarom</th></tr></thead>
+    <tbody>
+      <tr><td>Dossier met attesten, bestanden, betalingen en de aanvraag</td><td>Tot het einde van het tiende jaar na de laatste activiteit in het dossier</td><td>Facturen: 10 jaar (art. 60 Btw-wetboek en art. 315 WIB 92). Projectdossier van een EPC: 10 jaar (Vlaams inspectieprotocol). Voor de andere attesten kiezen we dezelfde termijn, om vragen en klachten te kunnen beantwoorden.</td></tr>
+      <tr><td>Geannuleerd dossier zonder attest, betaling of factuur</td><td>12 maanden</td><td>Onze keuze: genoeg om op de aanvraag terug te komen</td></tr>
+      <tr><td>Offerteaanvraag zonder dossier</td><td>12 maanden, spam 30 dagen</td><td>Onze keuze</td></tr>
+      <tr><td>Klantgegevens en login</td><td>Tot uw laatste dossier verwijderd is. Zonder dossier: 12 maanden na de registratie of uw laatste aanvraag</td><td>Nodig zolang u een dossier heeft</td></tr>
+      <tr><td>Wie een dossier wijzigde</td><td>Zo lang als het dossier</td><td>Hoort bij het dossier</td></tr>
+      <tr><td>Lijst van verzonden e-mails</td><td>12 maanden, betalingsbevestigingen blijven bij het dossier</td><td>Onze keuze</td></tr>
+    </tbody>
+  </table>
+  <p>Loopt er een klacht of geschil, dan bewaren we het dossier tot dat is afgerond. De overheid, het keuringsorganisme, Mollie en onze andere leveranciers hebben voor hun eigen gegevens soms andere termijnen. Zo bewaart een erkend controleorganisme een keuringsverslag 5 jaar.</p>
+
+  <h2>Hoe beveiligen we uw gegevens?</h2>
+  <p>De verbinding met de website is versleuteld. Bestanden staan niet openbaar en een downloadlink werkt maar kort. U logt in met een link in uw mailbox, dus we bewaren geen wachtwoord. Klanten zien alleen dossiers waar ze zelf bij betrokken zijn.</p>
+
+  <h2>Uw rechten</h2>
+  <p>U kunt vragen om uw gegevens in te kijken, te verbeteren, te verwijderen, te beperken of over te dragen. Bij een verwerking op basis van gerechtvaardigd belang kunt u bezwaar maken. Gegevens die we wettelijk moeten bewaren, kunnen we niet eerder verwijderen.</p>
+  <p>Mail uw vraag naar {shown.email}. U krijgt binnen een maand antwoord. We kunnen vragen om te bevestigen dat u het bent.</p>
+  <p>Bent u niet tevreden, dan kunt u een klacht indienen bij de <a href="https://www.gegevensbeschermingsautoriteit.be">Gegevensbeschermingsautoriteit</a>, Drukpersstraat 35, 1000 Brussel.</p>
+
+  <h2>Cookies en wijzigingen</h2>
+  <p>Wat we op uw toestel bewaren, leest u in het <a href={`${base}/cookies/`}>cookiebeleid</a>. Passen we deze verklaring aan, dan veranderen we de datum bovenaan. Bij een belangrijke wijziging verwittigen we klanten per e-mail.</p>
+</Legal>

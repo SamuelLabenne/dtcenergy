@@ -68,6 +68,8 @@ details p { margin: 0 0 1.25rem; }
 footer { padding: 2rem 0; }
 footer .wrap { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; }
 footer span { color: var(--muted); }
+footer ul { list-style: none; display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; margin: 0; padding: 0; }
+@media (min-width: 861px) { footer ul { margin-left: auto; } }
 
 @media (max-width: 860px) {
   nav { display: none; }

@@ -5,8 +5,9 @@
 //   start-payment    anyone with the payment link, or the logged-in payer
 //   demo-payment     demo only: result picked on the fake checkout
 //   mollie-webhook   called by Mollie
+//   cleanup          called every night, deletes files nothing refers to any more
 //   document-ready   admin only
-import { ago, db, getSettings, HOUR, preflight, reply, send } from './db.ts';
+import { ago, db, getSettings, HOUR, ok, preflight, reply, send } from './db.ts';
 import { demoActive, finishDemo } from './demo.ts';
 import { requestMail } from './email.ts';
 import { sendLoginLink } from './login.ts';
@@ -67,6 +68,21 @@ async function documentReady(request: Request, body: Body) {
   return sent ? reply(200, { ok: true }) : reply(502, { error: 'email not sent' });
 }
 
+/** Open to anyone: it takes no input and only deletes what is due already. */
+async function cleanup() {
+  const files = ok(await db.rpc('expired_files')) as { bucket: string; path: string }[];
+  let count = 0;
+  for (const bucket of new Set(files.map((f) => f.bucket))) {
+    const paths = files.filter((f) => f.bucket === bucket).map((f) => f.path);
+    count += ok(await db.storage.from(bucket).remove(paths)).length;
+  }
+  if (count) {
+    const { error } = await db.rpc('files_deleted', { p_count: count });
+    if (error) throw error;
+  }
+  return reply(200, { ok: true });
+}
+
 async function start(request: Request, body: Body) {
   let order = await orderByToken(body.token);
   if (!order && typeof body.order_id === 'string') {
@@ -102,6 +118,7 @@ Deno.serve(async (request) => {
     switch (route) {
       case 'quote-request': return await quoteRequest(body);
       case 'login-link': return loginLink(body);
+      case 'cleanup': return await cleanup();
       case 'document-ready': return await documentReady(request, body);
       case 'start-payment': return await start(request, body);
       case 'payment-info': {

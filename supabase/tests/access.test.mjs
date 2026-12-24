@@ -12,7 +12,7 @@ await db.exec(`
   create function auth.uid() returns uuid language sql stable as
     $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
   create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
-  create table storage.objects (id uuid default gen_random_uuid(), bucket_id text, name text);
+  create table storage.objects (id uuid default gen_random_uuid(), bucket_id text, name text, created_at timestamptz default now());
   alter table storage.objects enable row level security;
   grant usage on schema public, auth, storage to anon, authenticated, service_role;
   grant all on storage.objects to anon, authenticated;
@@ -113,7 +113,7 @@ await denied('A cannot set billing', 'authenticated', a, billing(custA, 'invoice
 await sees('admin confirms an invoice', 1, 'authenticated', admin, billing(custA, 'invoice', 0));
 const cert = `select add_certificate('${order}', '${order}/new.pdf', 'new.pdf')`;
 await denied('A cannot add a certificate', 'authenticated', a, cert);
-await denied('A cannot create an order', 'authenticated', a, `select create_order('${custA}', 'S 1', '2000', 'A', '{epc}')`);
+await denied('A cannot create an order', 'authenticated', a, `select create_order('${custA}', 'S 1', '2000', 'AA', '{epc}')`);
 await sees('order is locked again', 0, 'authenticated', a, `select * from storage.objects where bucket_id = 'certificates'`);
 await sees('admin adds a certificate', 1, 'authenticated', admin, cert);
 await sees('which unlocks the order', 1, 'authenticated', a, `select * from orders where status = 'ready' and released_at is not null`);
@@ -185,5 +185,94 @@ await sees('linked login is trusted', 1, 'service_role', null, trusted('A@exampl
 await sees('own sign-up is not trusted', 0, 'service_role', null, trusted('x@example.com'));
 await db.exec(`update customers set email = 'new@example.com' where id = '${custA}'`);
 await sees('old mailbox loses access', 0, 'authenticated', a, 'select * from orders');
+
+// Retention
+await denied('customer cannot see what will be deleted', 'authenticated', b, 'select * from retention_preview()');
+await denied('customer cannot ask for a delete date', 'authenticated', b, `select order_delete_date('${id(1)}')`);
+await denied('customer cannot start the deletion', 'authenticated', b, 'select private.delete_expired()');
+await denied('admin cannot start it by hand either', 'authenticated', admin, 'select private.delete_expired()');
+await denied('visitor cannot list files', 'anon', null, 'select * from expired_files()');
+await denied('customer cannot list files', 'authenticated', b, 'select * from expired_files()');
+await sees('customer sees no runs', 0, 'authenticated', b, 'select * from retention_runs');
+
+const is = (label, got, want) => { assert.deepEqual(got, want, label); n++; };
+const one = async (sql) => Object.values((await db.query(sql)).rows[0])[0];
+const count = (table, where = 'true') => one(`select count(*)::int from ${table} where ${where}`);
+const day = async (sql) => one(`select to_char((${sql}), 'YYYY-MM-DD')`);
+// A clean database with orders made on chosen days.
+await db.exec(`truncate customers, properties, quote_requests, orders, documents, payments, audit_log, email_log, retention_runs cascade;
+  delete from auth.users where id <> '${admin}'; delete from storage.objects;
+  insert into profiles (id, role) values ('${admin}', 'admin') on conflict (id) do update set role = 'admin';`);
+let k = 100;
+async function dossier(created, { status = 'completed', paid = null, cert = null, pay = null, email = `k${k}@example.com`, extra = '' } = {}) {
+  const [c, p, o, r, u] = [k++, k++, k++, k++, k++].map(id);
+  await db.exec(`insert into auth.users (id, email) values ('${u}', '${email}');
+    insert into customers (id, type, name, email, created_at) values ('${c}', 'private', 'Klant', '${email}', '${created}');
+    update profiles set customer_id = '${c}', created_at = '${created}' where id = '${u}';
+    insert into properties (id, street, postal_code, city) values ('${p}', 'S 1', '2000', 'AA');
+    insert into quote_requests (id, customer_type, services, name, email, property_street, property_postal_code, property_city, customer_id, created_at, status)
+      values ('${r}', 'private', '{epc}', 'Klant', '${email}', 'S 1', '2000', 'AA', '${c}', '${created}', 'accepted');
+    insert into orders (id, property_id, ordered_by, payer_id, quote_request_id, status, created_at, amount_cents)
+      values ('${o}', '${p}', '${c}', '${c}', '${r}', '${status}', '${created}', 100);
+    insert into email_log (kind, recipient, order_id, status, created_at) values ('payment_received', '${email}', '${o}', 'sent', '${created}');`);
+  if (cert) await db.exec(`insert into documents (order_id, storage_path, file_name, uploaded_at, uploaded_by) values ('${o}', '${o}/a.pdf', 'a.pdf', '${cert}', null);
+    insert into storage.objects (bucket_id, name, created_at) values ('certificates', '${o}/a.pdf', '${cert}')`);
+  if (pay) await db.exec(`insert into payments (order_id, status, amount_cents, created_at, updated_at) values ('${o}', 'paid', 100, '${pay}', '${pay}')`);
+  if (paid) await db.exec(`update orders set paid_at = '${paid}' where id = '${o}'`);
+  if (extra) await db.exec(`update orders set ${extra} where id = '${o}'`);
+  return { o, c, u };
+}
+const expiry = (o) => day(`select private.order_expiry(o) from orders o where id = '${o}'`);
+const run = () => one('select private.delete_expired()');
+
+const y = await one(`select extract(year from now() at time zone 'Europe/Brussels')::int`);
+const lastDay = await dossier(`${y - 11}-03-01`, { cert: `${y - 11}-12-31 12:00+01`, paid: `${y - 11}-04-01`, pay: `${y - 11}-04-01` });
+const nextDay = await dossier(`${y - 11}-03-01`, { cert: `${y - 10}-01-01 12:00+01`, paid: `${y - 11}-04-01`, pay: `${y - 11}-04-01` });
+const disputed = await dossier(`${y - 20}-03-01`, { cert: `${y - 20}-04-01`, extra: 'retain = true' });
+const refunded = await dossier(`${y - 11}-03-01`, { cert: `${y - 11}-04-01`, pay: `${y - 9}-05-01` });
+const cancelled = await dossier(`${y - 3}-03-01`, { status: 'cancelled' });
+const cancelledPaid = await dossier(`${y - 3}-03-01`, { status: 'cancelled', pay: `${y - 3}-04-01` });
+const cancelledBilled = await dossier(`${y - 3}-03-01`, { status: 'cancelled', extra: `billit_ref = 'F1'` });
+const forgotten = await dossier(`${y - 3}-03-01`, { status: 'planned' });
+is('term ends after the tenth full year', await expiry(lastDay.o), `${y}-01-01`);
+is('a certificate one day later adds a year', await expiry(nextDay.o), `${y + 1}-01-01`);
+const k0 = k;
+is('new year starts in Brussels time', await expiry((await dossier(`${y - 5}-12-31 23:30+00`)).o), `${y + 7}-01-01`);
+k = 200;
+is('dispute has no end date', await one(`select private.order_expiry(o) from orders o where id = '${disputed.o}'`), null);
+is('a later refund moves the term', await expiry(refunded.o), `${y + 2}-01-01`);
+is('cancelled without result goes after a year', await expiry(cancelled.o), `${y - 2}-03-01`);
+is('cancelled but paid stays ten years', await expiry(cancelledPaid.o), `${y + 8}-01-01`);
+is('cancelled but invoiced stays ten years', await expiry(cancelledBilled.o), `${y + 8}-01-01`);
+is('an open order is never cleaned up early', await expiry(forgotten.o), `${y + 8}-01-01`);
+
+await db.exec(`insert into quote_requests (customer_type, services, name, email, property_street, property_postal_code, property_city, created_at, status) values
+    ('private', '{epc}', 'oud', 'o@example.com', 'S', '2000', 'AA', now() - interval '13 months', 'new'),
+    ('private', '{epc}', 'recent', 'r@example.com', 'S', '2000', 'AA', now() - interval '11 months', 'quoted'),
+    ('private', '{epc}', 'spam', 's@example.com', 'S', '2000', 'AA', now() - interval '31 days', 'spam')`.replaceAll("'S', '2000'", "'S 1', '2000'"));
+await db.exec(`insert into customers (id, type, name, email, created_at) values ('${id(901)}', 'private', 'Nieuw', 'nieuw@example.com', now());
+  insert into customers (id, type, name, email, created_at) values ('${id(902)}', 'private', 'Oud', 'oud@example.com', now() - interval '2 years');
+  insert into order_viewers values ('${nextDay.o}', '${id(902)}');
+  insert into auth.users values ('${id(903)}', 'zelf@example.com'); update profiles set created_at = now() - interval '31 days' where id = '${id(903)}';
+  update profiles set created_at = now() - interval '9 years' where id = '${admin}';
+  insert into email_log (kind, recipient, created_at) values ('login_link', 'x@example.com', now() - interval '13 months'), ('login_link', 'x@example.com', now());
+  insert into storage.objects (bucket_id, name, created_at) values ('client-files', 'los/half.pdf', now() - interval '2 days'), ('client-files', 'los/bezig.pdf', now()), ('ander', 'x', now() - interval '9 years');`);
+const before = await count('orders');
+await sees('preview shows orders, requests and logins that are due', 5, 'authenticated', admin, 'select * from retention_preview() where expires <= current_date');
+is('looking deletes nothing', await count('orders'), before);
+
+is('numbers of the run', await run(), { orders: 2, requests: 2, customers: 2, logins: 1, emails: 1 });
+is('the right orders are left', (await db.query('select id from orders order by id')).rows.map((r) => r.id),
+  [nextDay, disputed, refunded, cancelledPaid, cancelledBilled, forgotten, { o: id(k0 + 2) }].map((d) => d.o).sort());
+is('nothing of the order is left', [await count('documents', `order_id = '${lastDay.o}'`), await count('payments', `order_id = '${lastDay.o}'`),
+  await count('audit_log', `entity_id = '${lastDay.o}' or details->>'order_id' = '${lastDay.o}'`), await count('email_log', `recipient like 'k100%'`),
+  await count('customers', `id = '${lastDay.c}'`), await count('auth.users', `id = '${lastDay.u}'`), await count('quote_requests', `email = 'k100@example.com'`)], [0, 0, 0, 0, 0, 0, 0]);
+is('a property per remaining order', await count('properties'), 7);
+is('admin, viewer and new customer stay', [await count('auth.users', `id = '${admin}'`), await count('customers', `name in ('Oud', 'Nieuw')`)], [1, 2]);
+is('recent request stays', await count('quote_requests', `name in ('oud', 'recent', 'spam')`), 1);
+is('files: the deleted order and the broken upload', (await db.query('select path from expired_files() order by path')).rows.map((r) => r.path), [`${lastDay.o}/a.pdf`, 'los/half.pdf']);
+is('a second run finds nothing', await run(), { orders: 0, requests: 0, customers: 0, logins: 0, emails: 0 });
+await db.exec(`update orders set retain = false where id = '${disputed.o}'`);
+is('after the dispute it goes', (await run()).orders, 1);
 
 console.log(`${n} access checks passed`);

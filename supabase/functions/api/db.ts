@@ -58,12 +58,13 @@ export async function send(
   let error: string | null = null;
   try {
     const mail = typeof content === 'function' ? await content() : content;
+    const { site_url } = await getSettings();
     const key = Deno.env.get('RESEND_API_KEY');
     if (!key) throw new Error('RESEND_API_KEY is not set');
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', 'Idempotency-Key': `dtc-${log.id}` },
-      body: JSON.stringify({ from, to: [to], subject: mail.subject, html: mail.html, text: mail.text, reply_to: mail.replyTo }),
+      body: JSON.stringify({ from, to: [to], subject: mail.subject, html: mail.html.replace('{{site}}', site_url), text: `${mail.text}\n\nPrivacy: ${site_url}/privacy/`, reply_to: mail.replyTo }),
       signal: AbortSignal.timeout(10_000),
     });
     if (!response.ok) throw new Error(`Resend ${response.status}: ${(await response.text()).slice(0, 300)}`);

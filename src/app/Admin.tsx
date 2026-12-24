@@ -21,7 +21,7 @@ export type Customer = {
 export type Order = {
   billing: 'online' | 'invoice'; hold: boolean; amount_cents: number; billit_ref: string | null;
   billing_confirmed_at: string | null; paid_at: string | null; released_at: string | null;
-  payer: Customer; payments: Payment[];
+  payer: Customer; payments: Payment[]; retain: boolean;
   id: string; number: number; status: keyof typeof orderStatus; visit_at: string | null; created_at: string;
   property: Address; customer: Customer; order_items: { service: Service }[]; documents: Doc[];
 };
@@ -126,7 +126,7 @@ function StatusSelect({ value, labels, disabled, onChange }: {
 }
 
 // --------------------------------------------------------------- orders
-const orderFields = `id, number, status, visit_at, created_at, billing, hold, amount_cents, billit_ref,
+const orderFields = `id, number, status, visit_at, created_at, billing, hold, retain, amount_cents, billit_ref,
   billing_confirmed_at, paid_at, released_at, payments(id, status, amount_cents, refunded_cents, mollie_payment_id, created_at),
   payer:customers!orders_payer_id_fkey(id, type, name, company_name, vat_number, email, phone),
   property:properties(street, postal_code, city),
@@ -157,6 +157,7 @@ function Orders() {
       <div class="head"><h1>Dossiers</h1>
         <div class="actions" style="margin:0">
           <button class="secondary" disabled={action.busy} onClick={() => action.run(exportPayments)}>Betalingen (csv)</button>
+          <a class="secondary" href="#/dossiers/bewaartermijnen">Bewaartermijnen</a>
           <a class="secondary" href="#/dossiers/nieuw">Nieuw dossier</a>
         </div>
       </div>
@@ -171,15 +172,16 @@ const mailStatus = { sending: 'wordt verstuurd', sent: 'verstuurd', failed: 'nie
 
 function OrderDetail({ id }: { id: string }) {
   const { data, error, reload } = useData(async () => {
-    const [order, mails] = await Promise.all([
+    const [order, mails, expiry] = await Promise.all([
       get(supabase.from('orders').select(orderFields).eq('id', id).single()) as Promise<unknown> as Promise<Order>,
       get<Mail[] | null>(supabase.from('email_log').select('id, kind, recipient, status, created_at').eq('order_id', id).order('id', { ascending: false }).limit(50)),
+      supabase.rpc('order_delete_date', { p_order_id: id }).then(({ data, error }) => { if (error) throw error; return data as string | null; }),
     ]);
-    return { order, mails };
+    return { order, mails, expiry };
   }, [id]);
   const action = useAction();
   if (!data) return <Loading error={error} retry={reload} />;
-  const { order: o, mails } = data;
+  const { order: o, mails, expiry } = data;
   const byKind = (kind: Doc['kind']) => o.documents.filter((d) => d.kind === kind).sort((a, b) => b.uploaded_at.localeCompare(a.uploaded_at));
   const update = (values: object) => action.run(async () => {
     await get(supabase.from('orders').update(values).eq('id', o.id).select('id').single());
@@ -260,6 +262,48 @@ function OrderDetail({ id }: { id: string }) {
           ))}
         </ul>
       </>}
+
+      <h2>Bewaartermijn</h2>
+      <p class="muted">{expiry ? `Dit dossier wordt met alle bestanden automatisch verwijderd op ${date(expiry)}. Nieuwe activiteit verlengt de termijn.`
+        : 'Dit dossier wordt niet automatisch verwijderd.'}</p>
+      <fieldset class="checks"><legend>Klacht of geschil</legend>
+        <label><input type="checkbox" checked={o.retain} disabled={action.busy} onChange={(e) => update({ retain: e.currentTarget.checked })} /> Niet verwijderen zolang dit loopt</label>
+      </fieldset>
+    </>
+  );
+}
+
+// ------------------------------------------------------------ retention
+type Due = { kind: 'order' | 'request' | 'customer' | 'login'; id: string; label: string; expires: string };
+type Run = { id: number; ran_at: string; deleted: Record<string, number>; files: number | null };
+const dueLink = { order: '#/dossiers/', request: '#/aanvragen/', customer: '#/klanten/', login: '' };
+
+function Retention() {
+  const { data, error, reload } = useData(async () => {
+    const [due, runs] = await Promise.all([
+      get<Due[] | null>(supabase.rpc('retention_preview')),
+      get<Run[] | null>(supabase.from('retention_runs').select('*').order('id', { ascending: false }).limit(1)),
+    ]);
+    return { due, run: runs[0] };
+  });
+  if (!data) return <Loading error={error} retry={reload} />;
+  const { due, run } = data;
+  return (
+    <>
+      <a href="#/dossiers">Alle dossiers</a>
+      <h1>Bewaartermijnen</h1>
+      <p>Elke nacht wordt verwijderd wat niet langer bewaard mag worden. Een dossier blijft tot het einde van het tiende jaar na de laatste activiteit. Verwijderen is definitief.</p>
+      <p class="muted">{run ? `Laatste controle: ${dateTime(run.ran_at)}. Aantal verwijderde dossiers: ${run.deleted.orders}, aanvragen: ${run.deleted.requests}, klanten: ${run.deleted.customers}, bestanden: ${run.files ?? 0}.`
+        : 'De eerste controle gebeurt vannacht.'}</p>
+      <h2>Komende 90 dagen</h2>
+      {!due.length ? <p class="muted">Er wordt niets verwijderd.</p> : (
+        <ul class="list">
+          {due.map((d) => {
+            const row = <><span class="grow">{d.label}</span><span class="muted">{date(d.expires)}</span></>;
+            return <li key={d.id}>{dueLink[d.kind] ? <a href={dueLink[d.kind] + d.id}>{row}</a> : <div class="row">{row}</div>}</li>;
+          })}
+        </ul>
+      )}
     </>
   );
 }
@@ -420,7 +464,7 @@ export default function Admin() {
     </nav>
   );
   let page;
-  if (active === 'dossiers') page = id === 'nieuw' ? <NewOrder customerId={extra} /> : id ? <OrderDetail id={id} /> : <Orders />;
+  if (active === 'dossiers') page = id === 'nieuw' ? <NewOrder customerId={extra} /> : id === 'bewaartermijnen' ? <Retention /> : id ? <OrderDetail id={id} /> : <Orders />;
   else if (active === 'klanten') page = id === 'nieuw' ? <CustomerDetail /> : id ? <CustomerDetail id={id} /> : <Customers />;
   else page = id ? <RequestDetail id={id} /> : <Requests />;
   return <Shell role="admin" nav={nav}>{page}</Shell>;
