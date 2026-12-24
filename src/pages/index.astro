@@ -17,6 +17,8 @@ const questions = [
   ['Kan ik alles samen aanvragen?', 'Ja. Duid in het formulier alles aan wat u nodig heeft, dan krijgt u één offerte.'],
   ['Wat leg ik best klaar?', 'Voor een EPC: facturen, plannen en foto’s van isolatie, ramen en verwarming. Zonder bewijs kan een verbetering niet altijd meetellen.'],
 ];
+// Where supabase-js keeps the login in the browser.
+const sessionKey = `sb-${new URL(import.meta.env.PUBLIC_SUPABASE_URL || 'http://localhost:1').hostname.split('.')[0]}-auth-token`;
 ---
 <Base>
   <header>
@@ -27,7 +29,16 @@ const questions = [
         <a href="#werkwijze">Werkwijze</a>
         <a href="#vragen">Vragen</a>
       </nav>
-      <a class="login-link" href={`${import.meta.env.BASE_URL.replace(/\/$/, '')}/login/`}>Inloggen</a>
+      <a class="login-link" href={`${import.meta.env.BASE_URL.replace(/\/$/, '')}/login/`} data-session-key={sessionKey}>Inloggen</a>
+      <script is:inline>
+        // Before the first paint. The login page sends people who are logged in on
+        // to their own screen, so only the text changes.
+        addEventListener('pageshow', (function label() {
+          var link = document.querySelector('.login-link');
+          try { link.textContent = localStorage.getItem(link.dataset.sessionKey) ? 'Account' : 'Inloggen'; } catch (e) {}
+          return label;
+        })());
+      </script>
       <a class="button compact" href="#offerte" aria-label="Offerte aanvragen">Offerte<span class="long">&nbsp;aanvragen</span></a>
     </div>
   </header>

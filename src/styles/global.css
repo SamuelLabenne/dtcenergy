@@ -84,3 +84,4 @@ footer span { color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 .login-link { font-weight: 600; text-decoration: none; padding: .5rem 0; }
 @media (max-width: 480px) { .bar .long { display: none; } }
+@media (max-width: 360px) { .bar { gap: .6rem; } .bar .button { padding-inline: .75rem; } }
